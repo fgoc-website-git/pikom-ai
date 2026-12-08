@@ -178,7 +178,9 @@ export function normalize(d: DB): DB {
     const isSeedOrg = (id: string) => id === "demo" || /^m\d+$/.test(id);
     const inUse = new Set(out.users.map(u => u.orgId).filter(Boolean) as string[]);
     out.orgs = out.orgs.filter(o => !isSeedOrg(o.id) || inUse.has(o.id))
-      .map(o => isSeedOrg(o.id) || o.id === "fi" ? { ...o, pikomNo: "", renewal: "", profile: { ...emptyProfile(), logo: o.profile.logo } } : o);
+      .map(o => isSeedOrg(o.id) || o.id === "fi" ? { ...o, pikomNo: "", renewal: "", profile: { ...emptyProfile(), logo: o.profile.logo } } : o)
+      // Forest Interactive's main account holder comes from the Secretariat's list on import (existing admins keep their role).
+      .map(o => o.id === "fi" ? { ...o, mainEmail: "", mainName: undefined } : o);
     const orgIds = new Set(out.orgs.map(o => o.id));
     out.rfps = out.rfps.filter(r => !goneEmail(r.postedBy));
     out.jobs = out.jobs.filter(j => !goneEmail(j.postedBy) && !/sample/i.test(j.title) && (!j.orgId || orgIds.has(j.orgId)));
