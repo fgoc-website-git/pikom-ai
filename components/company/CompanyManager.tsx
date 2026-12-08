@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useStore, roleLabel, isSuper, canManageCompany, canEditCompany, settingsOf, COMPANY_ROLES, eventCounts, type Org, type CompanyProfile, type Role } from "@/lib/store";
 import { CAPABILITIES, COMPANY_CATEGORIES, INDUSTRIES_SERVED, STATES, EMPLOYEES } from "@/lib/options";
 import { slugify } from "@/lib/directory";
-import { Field, Area, SelectOther, MultiOther, ErrorBox, SeatDots, Avatar, fmtDate, Tip, ask } from "@/components/ui";
+import { Field, Area, SelectOther, MultiOther, ErrorBox, SeatDots, Avatar, fmtDate, Tip, ask, Collapse, UploadField } from "@/components/ui";
 import { TIP } from "@/lib/help";
 
 type Toast = (s: string) => void;
@@ -102,6 +102,7 @@ export function CompanyProfileForm({ org, toast }: { org: Org; toast: Toast }) {
       </div>
       <div className="form-grid">
         <Field label="Company name" value={org.name} readOnly hint="As registered with PIKOM. Contact PIKOM to change." />
+        <UploadField label="Company logo" kind="logo" orgId={org.id} value={p.logo} onChange={url => setP({ ...p, logo: url || undefined })} hint="Square works best" />
         <Field label="Website" type="url" value={p.website} onChange={e => setP({ ...p, website: e.target.value })} />
         <SelectOther label="Main category" options={COMPANY_CATEGORIES} value={p.category} onChange={v => setP({ ...p, category: v })} />
         <SelectOther label="Headquarters" options={STATES} value={p.state} onChange={v => setP({ ...p, state: v })} />
@@ -171,28 +172,28 @@ export function CompanySettings({ org, toast, onRemoved }: { org: Org; toast: To
   return (
     <div className="stack" style={{ gap: 16 }}>
       {err && <ErrorBox code={err.code} msg={err.msg} />}
-      <div className="grid2">
-        <form className="card stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, { domain: dom }), "Domain saved"); }}>
-          <h3 className="h3">Email domain</h3>
+      <Collapse title="Email domain" sub={org.domain ? `@${org.domain}` : org.sharedDomain ? `Shares @${org.sharedDomain} — main account holder matched by email` : "Not set yet"} open={!org.domain && !org.sharedDomain}>
+        <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, { domain: dom }), "Domain saved"); }}>
           <Field label="Company email domain" tip={TIP.domain} value={dom} onChange={e => setDom(e.target.value)} placeholder="company.com.my" hint={org.domain ? "Changing this does not move existing accounts." : "Needed before anyone from this company can register."} />
           <div><button className="btn primary">Save domain</button></div>
         </form>
-        <form className="card stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(setMainHolder(org.id, adminEmail, adminName), "Saved"); }}>
-          <h3 className="h3">Main account holder</h3>
+      </Collapse>
+      <Collapse title="Main account holder" sub={org.mainEmail ? `${org.mainName ? org.mainName + " · " : ""}${org.mainEmail}` : "Not set yet"} open={!org.mainEmail}>
+        <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(setMainHolder(org.id, adminEmail, adminName), "Saved"); }}>
           <Field label="Full name" value={adminName} onChange={e => setAdminName(e.target.value)} placeholder="e.g. Johary Mustapha" />
           <Field label="Work email" tip={TIP.firstAdmin} type="email" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder={`name@${org.domain || "company.com.my"}`} hint="The person PIKOM names. If they haven't registered, they become admin when they do." />
           <div><button className="btn primary">Save main account holder</button></div>
         </form>
-      </div>
-      <form className="card stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, meta), "Company name saved"); }}>
-        <h3 className="h3">Company name</h3>
+      </Collapse>
+      <Collapse title="Company name" sub={org.name}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, meta), "Company name saved"); }}>
         <div className="form-grid">
           <Field label="Registered company name" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} />
         </div>
         <div><button className="btn primary">Save name</button></div>
       </form>
-      <div className="card stack" style={{ gap: 12 }}>
-        <h3 className="h3">Access <Tip text={TIP.pause} /></h3>
+      </Collapse>
+      <Collapse title={<>Access and removal <Tip text={TIP.pause} /></>} sub={org.status === "active" ? "Active" : "Paused"}>
         <p className="small muted">Pause access while a renewal is pending: nobody from this company can sign in until you restore it. Removing the company deletes its {n} account{n === 1 ? "" : "s"} and its job posts.</p>
         <div className="row">
           {org.status === "active"
@@ -200,7 +201,7 @@ export function CompanySettings({ org, toast, onRemoved }: { org: Org; toast: To
             : <button className="btn primary" onClick={() => save(updateOrg(org.id, { status: "active" }), "Access restored")}>Restore access</button>}
           <button className="btn danger" onClick={async () => { if (await ask(`Remove ${org.name} from AI Xchange?`, { detail: `It leaves the directory and its ${n} account${n === 1 ? "" : "s"} and job posts are removed.` })) { removeOrg(org.id); onRemoved(); } }}>Remove company</button>
         </div>
-      </div>
+      </Collapse>
     </div>
   );
 }

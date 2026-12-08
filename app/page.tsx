@@ -3,7 +3,7 @@ import { PIKOM_JOIN_URL } from "@/lib/options";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useStore, today, canPostJob, PAYING, settingsOf, rfpStatus, promotedEvent } from "@/lib/store";
+import { useStore, today, canPostJob, settingsOf, rfpStatus, promotedEvent } from "@/lib/store";
 import { companies, catLabel } from "@/lib/directory";
 import { Avatar, fmtDate } from "@/components/ui";
 import { EventCard } from "@/components/EventCard";
@@ -24,7 +24,6 @@ export default function Home() {
   const promo = promotedEvent(db, today());
   const events = db.events.filter(e => e.status === "Published" && e.date >= today() && e.id !== promo?.id).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
   const featured = db.content.filter(c => c.published).sort((a, b) => Number(b.featured) - Number(a.featured) || b.date.localeCompare(a.date)).slice(0, 12);
-  const people = db.users.filter(u => PAYING.includes(u.role)).length;
 
   return (
     <>
@@ -46,7 +45,7 @@ export default function Home() {
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, background: "#1E3A5F", border: "1px solid #1E3A5F", borderRadius: 14, overflow: "hidden", maxWidth: 460, justifySelf: "end", width: "100%" }}>
-          {[[settingsOf(db).memberCompaniesStat, "PIKOM member companies"], [String(db.orgs.length), "Companies on AI Xchange"], [String(people), "Members signed in"], [String(db.rfps.filter(r => rfpStatus(r) === "Open").length + db.jobs.filter(j => !j.hidden).length), "Open opportunities"]].map(([n, l]) => (
+          {[[settingsOf(db).memberCompaniesStat, "PIKOM member companies"], [String(db.orgs.length), "Companies on AI Xchange"], [String(db.content.filter(c => c.published).length), "Research & insights"], [String(db.rfps.filter(r => rfpStatus(r) === "Open").length + db.jobs.filter(j => !j.hidden).length), "Open opportunities"]].map(([n, l]) => (
             <div key={l} className="stack" style={{ gap: 2, background: "#0E2647", padding: "22px 22px" }}><span style={{ fontFamily: "Manrope, Inter, system-ui, sans-serif", fontSize: 30, fontWeight: 800 }}>{n}</span><span className="small" style={{ color: "#94A3B8" }}>{l}</span></div>))}
         </div>
       </div></section>
@@ -105,7 +104,7 @@ export default function Home() {
       <Carousel title="Our members" sub="Verified PIKOM member companies on AI Xchange." moreHref="/members" moreLabel="All members" label="member companies">
         {carousel.map(c => (
           <Link role="listitem" key={c.org.id} href={`/members/${c.slug}`} className="card stack mc-card" style={{ gap: 10, color: "var(--ink)" }}>
-            <div className="row" style={{ flexWrap: "nowrap" }}><Avatar name={c.name} logo={c.logo} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><span style={{ fontWeight: 600 }}>{c.name}</span><span className="small" style={{ color: "var(--green)", fontWeight: 600 }}>Verified PIKOM member</span></span></div>
+            <div className="row" style={{ flexWrap: "nowrap" }}><Avatar name={c.name} logo={c.logo} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><span style={{ fontWeight: 600 }}>{c.name}</span><span className="verified">✓ Verified member</span></span></div>
             <p className="small muted mc-about">{c.tagline}</p>
             {c.categories.length > 0 && <span className="badge" style={{ alignSelf: "flex-start", marginTop: "auto" }} title={c.categories.join(", ")}>{catLabel(c.categories)}</span>}
           </Link>))}

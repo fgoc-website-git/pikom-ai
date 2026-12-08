@@ -7,14 +7,16 @@ const plus = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice
 
 export function todoCounts(db: DB, sup: boolean) {
   const t = today();
-  const noDomain = sup ? db.orgs.filter(o => !o.domain).length : 0;
-  const noAdmin = sup ? db.orgs.filter(o => o.domain && !adminsOf(db, o.id).length).length : 0;
+  const noDomain = sup ? db.orgs.filter(o => !o.domain && !o.sharedDomain).length : 0;
+  // No admin and nobody named yet = needs action. Named but not signed up yet = just waiting.
+  const noAdmin = sup ? db.orgs.filter(o => (o.domain || o.sharedDomain) && !adminsOf(db, o.id).length && !o.mainEmail).length : 0;
+  const waiting = sup ? db.orgs.filter(o => !adminsOf(db, o.id).length && !!o.mainEmail).length : 0;
   const full = sup ? db.orgs.filter(o => seatsUsedIn(db, o.id) >= o.seatLimit).length : 0;
   const renewals = sup ? db.orgs.filter(o => o.renewal && o.renewal >= t && o.renewal <= plus(90)).length : 0;
   const paused = sup ? db.orgs.filter(o => o.status === "suspended").length : 0;
   const hidden = db.jobs.filter(j => j.hidden).length + db.rfps.filter(r => r.hidden).length;
   const drafts = db.events.filter(e => e.status === "Draft").length + db.content.filter(c => !c.published).length;
-  return { noDomain, noAdmin, full, renewals, paused, hidden, drafts, total: noDomain + noAdmin };
+  return { noDomain, noAdmin, waiting, full, renewals, paused, hidden, drafts, total: noDomain + noAdmin };
 }
 
 export function Overview() {
@@ -34,7 +36,8 @@ export function Overview() {
         <h2 className="h3">Needs attention</h2>
         <div className="todo">
           {sup && card(c.noDomain, "Companies missing a domain", "/admin/companies?filter=nodomain", "Add the email domain so their people can register.")}
-          {sup && card(c.noAdmin, "Companies with no admin", "/admin/companies?filter=nomain", "Set the first company admin.")}
+          {sup && card(c.noAdmin, "Companies with no admin named", "/admin/companies?filter=nomain", "Add a main account holder for these companies.")}
+          {sup && card(c.waiting, "Waiting to activate", "/admin/companies?filter=waiting", "Main account holder named but hasn't activated yet.", false)}
           {sup && card(c.full, "Companies with full seats", "/admin/companies?filter=full", "They can't add anyone until a seat is freed.", false)}
           {sup && c.paused > 0 && card(c.paused, "Paused companies", "/admin/companies?filter=paused", "Restore access once renewed.")}
           {card(week.length, "Events this week", "/admin/events?filter=upcoming", "Check attendees and joining links.", false)}

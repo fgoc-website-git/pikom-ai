@@ -55,7 +55,7 @@ function Inner({ children }: { children: React.ReactNode }) {
   const { item, helpKey } = current(path);
   const todo = todoCounts(db, sup);
   return (
-    <div className="wrap page-head">
+    <div className="wrap page-head admin-ui">
       <div className="admin-top">
         <h1 className="h1">{item.label}{PAGE_HELP[helpKey] && <Tip text={PAGE_HELP[helpKey].join(" ")} label={`About ${item.label}`} />}</h1>
         <AdminSearch />

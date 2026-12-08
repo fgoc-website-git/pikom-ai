@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useStore, eventCounts, newId, today, roleLabel, isSuper, type PEvent, type Content, type ContentKind, type EventType } from "@/lib/store";
 import { TIP } from "@/lib/help";
-import { Field, Area, fmtDate, Tip, ListBar, Pager, usePaged, useQueryParam, ask, ErrorBox } from "@/components/ui";
+import { Field, Area, fmtDate, Tip, ListBar, Pager, usePaged, useQueryParam, ask, ErrorBox, Collapse, UploadField } from "@/components/ui";
 import { downloadCsv } from "./Access";
 
 type Toast = (s: string) => void;
@@ -23,25 +23,28 @@ function EventForm({ init, toast, onSaved }: { init: PEvent; toast: Toast; onSav
     <form className="card stack" style={{ gap: 16 }} onSubmit={ev => { ev.preventDefault(); const id = e.id || newId(); const clean = (a?: string[]) => a ? a.map(l => l.trim()).filter(Boolean) : a; saveEvent({ ...e, id, regClose: e.regClose || e.date, highlights: clean(e.highlights), agenda: clean(e.agenda), speakers: clean(e.speakers) }); setDirty(false); toast(e.status === "Published" ? "Event published" : "Event saved"); onSaved(id); }}>
       <div className="form-grid">
         <Field label="Event title" required value={e.title} onChange={x => set({ title: x.target.value })} />
-        <fieldset><legend>Format</legend><div className="chips">{(["Online", "Physical", "Hybrid"] as EventType[]).map(t => <label key={t} className={`chip${e.type === t ? " on" : ""}`}><input type="radio" name="etype" checked={e.type === t} onChange={() => set({ type: t, capacity: t === "Online" ? null : e.capacity ?? 100 })} />{t}</label>)}</div></fieldset>
+        <label className="field"><span className="lbl">Format</span><select className="select" value={e.type} onChange={x => { const t = x.target.value as EventType; set({ type: t, capacity: t === "Online" ? null : e.capacity ?? 100 }); }}>{(["Online", "Physical", "Hybrid"] as EventType[]).map(t => <option key={t}>{t}</option>)}</select></label>
+        <label className="field"><span className="lbl">Status<Tip text={TIP.eventStatus} /></span><select className="select" value={e.status} onChange={x => set({ status: x.target.value as "Draft" })}><option>Draft</option><option>Published</option><option>Cancelled</option></select></label>
         <Field label="Date" type="date" required value={e.date} onChange={x => set({ date: x.target.value })} />
         <Field label="Time" placeholder="18:30 – 21:00" required value={e.time} onChange={x => set({ time: x.target.value })} />
+        <Field label="Date shown (optional)" placeholder="e.g. 5–7 Oct 2026" value={e.dateLabel || ""} onChange={x => set({ dateLabel: x.target.value })} hint="For multi-day events or dates not fixed yet" />
         {e.type !== "Online" && <Field label="Venue" required value={e.venue} onChange={x => set({ venue: x.target.value })} />}
         {e.type !== "Physical" && <Field label="Online joining link" tip={TIP.joinLink} type="url" required value={e.link} onChange={x => set({ link: x.target.value })} />}
-        <Field label={e.type === "Online" ? "Seat limit (optional)" : "Capacity (seats)"} tip={TIP.capacity} type="number" min={1} value={e.capacity ?? ""} onChange={x => set({ capacity: x.target.value ? Number(x.target.value) : null })} />
-        <Field label="Max per company (optional)" tip={TIP.perCompany} type="number" min={1} value={e.perCompany ?? ""} onChange={x => set({ perCompany: x.target.value ? Number(x.target.value) : null })} />
-        <label className="field"><span className="lbl">Who can register<Tip text={TIP.audience} /></span><select className="select" value={e.audience} onChange={x => set({ audience: x.target.value as "members" })}><option value="members">PIKOM members only</option><option value="all">Members and guests</option></select></label>
         <Field label="Hosted by" value={e.host} onChange={x => set({ host: x.target.value })} hint="PIKOM or the member company running it" />
-        <Field label="Price note" value={e.price} onChange={x => set({ price: x.target.value })} hint="Payment is handled outside the site" />
-        <Field label="Registration closes" tip={TIP.regClose} type="date" value={e.regClose} onChange={x => set({ regClose: x.target.value })} />
-        <Field label="Date shown (optional)" placeholder="e.g. 5–7 Oct 2026 or December 2026 · date TBC" value={e.dateLabel || ""} onChange={x => set({ dateLabel: x.target.value })} hint="Use for multi-day events or dates not yet fixed" />
-        <Field label="Event website (optional)" type="url" placeholder="https://…" value={e.url || ""} onChange={x => set({ url: x.target.value })} />
-        <label className="field"><span className="lbl">Registration</span><select className="select" value={e.external ? "ext" : "here"} onChange={x => set({ external: x.target.value === "ext" })}><option value="here">On AI Xchange (seats, waitlist, attendees)</option><option value="ext">On the event website</option></select></label>
-        <label className="field"><span className="lbl">Status<Tip text={TIP.eventStatus} /></span><select className="select" value={e.status} onChange={x => set({ status: x.target.value as "Draft" })}><option>Draft</option><option>Published</option><option>Cancelled</option></select></label>
       </div>
       <Area label="Description" required value={e.description} onChange={x => set({ description: x.target.value })} />
-      <fieldset className="stack" style={{ gap: 14, border: "1px solid var(--line, #E2E8F0)", borderRadius: 12, padding: 16 }}>
-        <legend className="lbl" style={{ padding: "0 6px" }}>Event page & promotion</legend>
+      <Collapse title="Registration" sub={e.external ? "On the event website" : `On AI Xchange · ${e.capacity ? e.capacity + " seats" : "no seat limit"}${e.perCompany ? ` · max ${e.perCompany} per company` : ""} · ${e.audience === "members" ? "members only" : "members and guests"}`} className="nested">
+        <div className="form-grid">
+          <label className="field"><span className="lbl">Where people register</span><select className="select" value={e.external ? "ext" : "here"} onChange={x => set({ external: x.target.value === "ext" })}><option value="here">On AI Xchange (seats, waitlist)</option><option value="ext">On the event website</option></select></label>
+          <label className="field"><span className="lbl">Who can register<Tip text={TIP.audience} /></span><select className="select" value={e.audience} onChange={x => set({ audience: x.target.value as "members" })}><option value="members">PIKOM members only</option><option value="all">Members and guests</option></select></label>
+          <Field label="Registration closes" tip={TIP.regClose} type="date" value={e.regClose} onChange={x => set({ regClose: x.target.value })} />
+          <Field label={e.type === "Online" ? "Seat limit (optional)" : "Capacity (seats)"} tip={TIP.capacity} type="number" min={1} value={e.capacity ?? ""} onChange={x => set({ capacity: x.target.value ? Number(x.target.value) : null })} />
+          <Field label="Max per company (optional)" tip={TIP.perCompany} type="number" min={1} value={e.perCompany ?? ""} onChange={x => set({ perCompany: x.target.value ? Number(x.target.value) : null })} />
+          <Field label="Price note" value={e.price} onChange={x => set({ price: x.target.value })} hint="Payment is handled outside the site" />
+          <Field label="Event website (optional)" type="url" placeholder="https://…" value={e.url || ""} onChange={x => set({ url: x.target.value })} />
+        </div>
+      </Collapse>
+      <Collapse title="Event page & promotion" sub={e.featured ? "Promoted across the site" : "Highlights, programme, speakers, promotion"} className="nested">
         <label className="row" style={{ gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!e.featured} onChange={x => set({ featured: x.target.checked })} /><b>Promote this event across the site</b><Tip text={TIP.promote} /></label>
         <div className="form-grid">
           <Field label="Tagline (optional)" placeholder="One line under the title" value={e.tagline || ""} onChange={x => set({ tagline: x.target.value })} />
@@ -53,9 +56,11 @@ function EventForm({ init, toast, onSaved }: { init: PEvent; toast: Toast; onSav
         <Area label="Programme (one per line: time | item)" rows={5} placeholder={"09:00 | Registration and networking\n09:30 | Opening keynote"} value={(e.agenda || []).join("\n")} onChange={x => set({ agenda: x.target.value.split("\n") })} />
         <Area label="Speakers (one per line: name — role, company)" rows={4} placeholder="Jane Tan — CEO, Example Sdn Bhd" value={(e.speakers || []).join("\n")} onChange={x => set({ speakers: x.target.value.split("\n") })} />
         <Area label="Who should attend (optional)" rows={2} value={e.whoShouldAttend || ""} onChange={x => set({ whoShouldAttend: x.target.value })} />
-      </fieldset>
-      <Field label="After the event: slides / recording note (members only)" tip={TIP.materials} value={e.materials} onChange={x => set({ materials: x.target.value })} />
-      <div className="row"><button className="btn primary">{init.id ? "Save changes" : "Create event"}</button>{dirty && <span className="small muted">Unsaved changes</span>}</div>
+      </Collapse>
+      <Collapse title="After the event" sub={e.materials || "Slides and recording note for members"} className="nested">
+        <Field label="After the event: slides / recording note (members only)" tip={TIP.materials} value={e.materials} onChange={x => set({ materials: x.target.value })} />
+      </Collapse>
+      <div className="row save-bar"><button className="btn primary">{init.id ? "Save changes" : "Create event"}</button>{dirty && <span className="small muted">Unsaved changes</span>}</div>
     </form>
   );
 }
@@ -148,10 +153,10 @@ function ContentForm({ init, toast, onSaved }: { init: Content; toast: Toast; on
         <Field label="Date" type="date" value={c.date} onChange={e => set({ date: e.target.value })} />
         {c.kind === "policy" && <Field label="Policy status" tip={TIP.policyStatus} placeholder="In consultation, Active, Passed…" value={c.policyStatus} onChange={e => set({ policyStatus: e.target.value })} />}
         <Field label="Link (optional)" type="url" value={c.url} onChange={e => set({ url: e.target.value })} />
-        <Field label="PDF link (optional)" type="url" placeholder="https://…/report.pdf" value={c.fileUrl || ""} onChange={e => set({ fileUrl: e.target.value })} hint="Clicking the cover, title or Download PDF opens this file" />
-        <Field label="Cover image link (optional)" placeholder="https://… or /research/cover.jpg" value={c.image || ""} onChange={e => set({ image: e.target.value })} />
+        <UploadField label="PDF (optional)" kind="pdf" value={c.fileUrl} onChange={url => set({ fileUrl: url })} hint="Download PDF and View open this file" />
+        <Field label="…or PDF link" type="url" placeholder="https://…/report.pdf" value={c.fileUrl || ""} onChange={e => set({ fileUrl: e.target.value })} />
+        <UploadField label="Cover image (optional)" kind="cover" value={c.image} onChange={url => set({ image: url })} />
         <Field label="Date shown (optional)" placeholder="e.g. July 2026" value={c.dateLabel || ""} onChange={e => set({ dateLabel: e.target.value })} />
-        <label className="field"><span className="lbl">Attach PDF (optional)</span><input className="input" style={{ paddingTop: 9 }} type="file" accept="application/pdf" onChange={e => set({ file: e.target.files?.[0]?.name || "" })} />{c.file && <span className="hint">Attached: {c.file} (downloads switch on once file storage is added)</span>}</label>
       </div>
       <Area label="Summary (shown on cards)" required maxLength={400} value={c.summary} onChange={e => set({ summary: e.target.value })} hint={`${c.summary.length}/400`} />
       <Area label="Key findings (optional, one per line)" rows={4} value={(c.highlights || []).join("\n")} onChange={e => set({ highlights: e.target.value.split("\n") })} />

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useStore, canPostJob, canPostRfp, rfpStatus, settingsOf, PROCUREMENT_TYPES } from "@/lib/store";
 import { JOB_CATEGORIES, WORK_MODES, EXPERIENCE, JOB_TYPES, STATES, INDUSTRIES_SERVED } from "@/lib/options";
 import { slugify } from "@/lib/directory";
-import { Field, Area, SelectOther, ErrorBox, Avatar, Locked, useToast, ago, fmtDate, Tip } from "@/components/ui";
+import { Field, Area, SelectOther, ErrorBox, Avatar, Locked, useToast, ago, fmtDate, Tip, UploadField } from "@/components/ui";
 import { SearchIcon } from "@/components/PageHero";
 
 const blankJob = { title: "", category: "", type: "Full-time", location: "Kuala Lumpur", mode: "", experience: "", salary: "", description: "", linkedinUrl: "", applyEmail: "" };
@@ -56,18 +56,20 @@ function Business() {
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("open");
+  const [status, setStatus] = useState("");
   const [ptype, setPtype] = useState("");
   const toast = useToast();
   const canPost = canPostRfp(me);
   const st = _s(db);
   const all = db.rfps.filter(r => !r.hidden);
+  const nOpen = all.filter(r => rfpStatus(r) === "Open").length;
+  // Show open tenders first; when none are open, show everything instead of an empty list.
+  const eff = status || (nOpen ? "open" : "all");
   const list = all
-    .filter(r => status === "all" || (status === "open" ? rfpStatus(r) === "Open" : rfpStatus(r) !== "Open"))
+    .filter(r => eff === "all" || (eff === "open" ? rfpStatus(r) === "Open" : rfpStatus(r) !== "Open"))
     .filter(r => !ptype || (r.procurementType || "Other") === ptype)
     .filter(r => !q || [r.title, r.buyer, r.ref, r.docRef, r.sector].join(" ").toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => status === "closed" ? b.closes.localeCompare(a.closes) : a.closes.localeCompare(b.closes));
-  const nOpen = all.filter(r => rfpStatus(r) === "Open").length;
+    .sort((a, b) => eff === "open" ? a.closes.localeCompare(b.closes) : b.closes.localeCompare(a.closes));
   return (
     <section className="wrap stack" style={{ gap: 14, paddingTop: 28 }}>
       <div className="row between">
@@ -92,7 +94,8 @@ function Business() {
             <Field label="Bid deadline" type="date" required value={f.closes} onChange={e => setF({ ...f, closes: e.target.value })} />
             <Field label="Tender / reference no." placeholder="e.g. TOT 150633071" value={f.ref} onChange={e => setF({ ...f, ref: e.target.value })} />
             <Field label="Document / notice no." placeholder="e.g. QT260000000027197" value={f.docRef} onChange={e => setF({ ...f, docRef: e.target.value })} />
-            <Field label="Source link" type="url" placeholder="https://…" value={f.sourceUrl} onChange={e => setF({ ...f, sourceUrl: e.target.value })} hint="Where members can get the tender documents" />
+            <UploadField label="Tender document (optional)" kind="pdf" value={f.sourceUrl.includes("/storage/v1/object/public/") || f.sourceUrl.startsWith("/uploads/") ? f.sourceUrl : ""} onChange={url => setF({ ...f, sourceUrl: url })} hint="Members download it from the RFP" />
+            <Field label="…or link to the documents" type="url" placeholder="https://…" value={f.sourceUrl} onChange={e => setF({ ...f, sourceUrl: e.target.value })} hint="Where members can get the tender documents" />
             <Field label="Contact email for responses (optional)" type="email" value={f.contactEmail} onChange={e => setF({ ...f, contactEmail: e.target.value })} />
           </div>
           <Area label="Summary" required maxLength={600} placeholder="Who is buying what, by when, and anything members should know" value={f.summary} onChange={e => setF({ ...f, summary: e.target.value })} />
@@ -105,9 +108,9 @@ function Business() {
           <label className="search" style={{ flex: "1 1 260px", maxWidth: 380 }}><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>Search</span><SearchIcon /><input className="input" placeholder="Search title, buyer or reference no." value={q} onChange={e => setQ(e.target.value)} /></label>
           <select className="select" style={{ width: "auto" }} aria-label="Procurement type" value={ptype} onChange={e => setPtype(e.target.value)}><option value="">All types</option>{PROCUREMENT_TYPES.map(t => <option key={t}>{t}</option>)}</select>
         </div>
-        <div className="chips" role="group" aria-label="Status">{([["open", `Open (${nOpen})`], ["closed", `Closed (${all.length - nOpen})`], ["all", `All (${all.length})`]] as const).map(([k, l]) => <button key={k} className={`chip${status === k ? " on" : ""}`} aria-pressed={status === k} onClick={() => setStatus(k)}>{l}</button>)}</div>
+        <div className="chips" role="group" aria-label="Status">{([["open", `Open (${nOpen})`], ["closed", `Closed (${all.length - nOpen})`], ["all", `All (${all.length})`]] as const).map(([k, l]) => <button key={k} className={`chip${eff === k ? " on" : ""}`} aria-pressed={eff === k} onClick={() => setStatus(k)}>{l}</button>)}</div>
       </div>
-      {list.length === 0 && <div className="empty">{status === "open" ? <>No open tenders right now. <button className="link-btn" onClick={() => setStatus("closed")}>See closed tenders</button></> : "Nothing matches."}</div>}
+      {list.length === 0 && <div className="empty">{eff === "open" ? <>No open tenders right now. <button className="link-btn" onClick={() => setStatus("closed")}>See closed tenders</button></> : "Nothing matches."}</div>}
       {list.map(r => { const stt = rfpStatus(r); const isOpen = open === r.id; return (
         <article key={r.id} className="card stack tender" style={{ gap: 10 }}>
           <div className="row between" style={{ alignItems: "flex-start", gap: 16 }}>

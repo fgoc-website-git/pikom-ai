@@ -137,21 +137,38 @@ export function ListBar({ q, setQ, placeholder, filters, filter, setFilter, sort
   sorts?: [string, string][]; sort?: string; setSort?: (v: string) => void; count: number; noun: string; children?: React.ReactNode;
 }) {
   return (
-    <div className="stack" style={{ gap: 10 }}>
-      <div className="row between" style={{ gap: 10 }}>
-        <div className="row" style={{ flex: "1 1 420px", gap: 10 }}>
-          <input className="input" style={{ flex: "1 1 240px", maxWidth: 360, width: "auto" }} type="search" aria-label={placeholder} placeholder={placeholder} value={q} onChange={e => setQ(e.target.value)} />
-          {sorts && setSort && <label className="row small" style={{ gap: 6, flexWrap: "nowrap" }}><span className="muted">Sort</span><select className="select" style={{ width: "auto" }} value={sort} onChange={e => setSort(e.target.value)}>{sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
-        </div>
-        <div className="row" style={{ gap: 8 }}>{children}</div>
+    <div className="listbar">
+      <div className="listbar-row">
+        <input className="input listbar-q" type="search" aria-label={placeholder} placeholder={placeholder} value={q} onChange={e => setQ(e.target.value)} />
+        {filters && setFilter && <label className="listbar-sel"><span>Show</span><select className="select" value={filter} onChange={e => setFilter(e.target.value)}>{filters.map(([k, l, n]) => <option key={k} value={k}>{l}{n !== undefined ? ` (${n})` : ""}</option>)}</select></label>}
+        {sorts && setSort && <label className="listbar-sel"><span>Sort</span><select className="select" value={sort} onChange={e => setSort(e.target.value)}>{sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+        {children && <div className="listbar-actions">{children}</div>}
       </div>
-      {filters && setFilter && (
-        <div className="row between" style={{ gap: 8 }}>
-          <div className="chips" role="group" aria-label="Filter">{filters.map(([k, l, n]) => <button key={k} type="button" className={`chip${filter === k ? " on" : ""}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{n !== undefined && <span className="chip-n">{n}</span>}</button>)}</div>
-          <span className="small muted">{count} {count === 1 ? noun : plural(noun)}</span>
-        </div>)}
-      {!filters && <span className="small muted">{count} {count === 1 ? noun : plural(noun)}</span>}
+      <span className="small muted">{count} {count === 1 ? noun : plural(noun)}</span>
     </div>
+  );
+}
+/** Small dropdown menu for secondary actions ("More ▾"). Closes after a choice. */
+export function Menu({ label = "More", children }: { label?: string; children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDetailsElement>(null);
+  React.useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) ref.current.open = false; };
+    document.addEventListener("click", close); return () => document.removeEventListener("click", close);
+  }, []);
+  return (
+    <details className="menu" ref={ref}>
+      <summary className="btn">{label} <span aria-hidden="true" className="menu-caret">▾</span></summary>
+      <div className="menu-list" onClick={() => { if (ref.current) ref.current.open = false; }}>{children}</div>
+    </details>
+  );
+}
+/** Card that opens and closes. Use for long forms and settings groups. */
+export function Collapse({ title, sub, open, children, className = "" }: { title: React.ReactNode; sub?: React.ReactNode; open?: boolean; children: React.ReactNode; className?: string }) {
+  return (
+    <details className={`card collapse ${className}`} open={open}>
+      <summary><span className="stack" style={{ gap: 2 }}><span className="collapse-title">{title}</span>{sub && <span className="small muted">{sub}</span>}</span><span className="collapse-caret" aria-hidden="true">▾</span></summary>
+      <div className="collapse-body">{children}</div>
+    </details>
   );
 }
 export function usePaged<T>(items: T[], size = 20) {
@@ -190,6 +207,31 @@ export function initials(name: string) {
 }
 export function Avatar({ name, logo, round, lg }: { name: string; logo?: string; round?: boolean; lg?: boolean }) {
   return <span className={`avatar${round ? " round" : ""}${lg ? " lg" : ""}${logo ? " has-logo" : ""}`} aria-hidden="true">{logo ? <img src={logo} alt="" /> : initials(name)}</span>;
+}
+
+/** File picker that compresses images to WebP / checks PDF size, uploads, and returns the file's link. */
+export function UploadField({ label, kind, value, onChange, orgId, hint }: { label: string; kind: "logo" | "cover" | "pdf"; value?: string; onChange: (url: string) => void; orgId?: string; hint?: string }) {
+  const [busy, setBusy] = React.useState(""); const [err, setErr] = React.useState("");
+  const limits = kind === "pdf" ? "PDF, max 5 MB" : kind === "logo" ? "PNG/JPG/WebP — saved as WebP, max 0.3 MB" : "PNG/JPG/WebP — saved as WebP, max 1 MB";
+  const pick = async (f?: File) => {
+    if (!f) return; setErr(""); setBusy(kind === "pdf" ? "Uploading…" : "Compressing and uploading…");
+    try { const { upload } = await import("@/lib/upload"); onChange(await upload(kind, f, { orgId })); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Upload failed."); }
+    finally { setBusy(""); }
+  };
+  return (
+    <div className="field upload-field">
+      <span className="lbl">{label}</span>
+      <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "nowrap" }}>
+        {value && kind !== "pdf" && <img src={value} alt="" className={`upload-thumb ${kind}`} />}
+        {value && kind === "pdf" && <a className="small" href={value} target="_blank" rel="noreferrer" style={{ wordBreak: "break-all" }}>Current PDF ↗</a>}
+        <label className={`btn sm${busy ? " disabled" : ""}`}>{busy || (value ? "Replace" : "Upload")}<input type="file" hidden disabled={!!busy} accept={kind === "pdf" ? "application/pdf,.pdf" : "image/png,image/jpeg,image/webp"} onChange={e => { pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {value && !busy && <button type="button" className="btn sm" onClick={() => onChange("")}>Remove</button>}
+      </div>
+      <span className="hint">{hint ? `${hint} · ` : ""}{limits}</span>
+      {err && <span className="hint" style={{ color: "var(--red)" }}>{err}</span>}
+    </div>
+  );
 }
 
 export function SeatDots({ used, limit }: { used: number; limit: number }) {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStore, roleLabel, settingsOf, adminsOf, today, isSuper, type ImportRow, type User } from "@/lib/store";
 import { MEMBER_TYPES, COMPANY_CATEGORIES, type MemberType } from "@/lib/options";
 import { TIP } from "@/lib/help";
-import { Field, ErrorBox, SeatDots, SelectOther, fmtDate, Reveal, Tip, ListBar, Pager, usePaged, useQueryParam, ask, Avatar } from "@/components/ui";
+import { Field, ErrorBox, SeatDots, SelectOther, fmtDate, Reveal, Tip, ListBar, Pager, usePaged, useQueryParam, ask, Avatar, Menu, Collapse } from "@/components/ui";
 
 const SR = { position: "absolute" as const, width: 1, height: 1, overflow: "hidden" };
 type Toast = (s: string) => void;
@@ -52,7 +52,8 @@ export function Companies({ toast }: { toast: Toast }) {
   useEffect(() => { if (add) setAdding(true); }, [add]);
   const t = today();
   const tests: Record<string, (o: typeof db.orgs[0]) => boolean> = {
-    all: () => true, nodomain: o => !o.domain, nomain: o => !!o.domain && !adminsOf(db, o.id).length,
+    all: () => true, nodomain: o => !o.domain && !o.sharedDomain, nomain: o => !!(o.domain || o.sharedDomain) && !adminsOf(db, o.id).length && !o.mainEmail,
+    waiting: o => !adminsOf(db, o.id).length && !!o.mainEmail,
     full: o => seatsUsed(o.id) >= o.seatLimit, paused: o => o.status === "suspended",
   };
   const list = useMemo(() => db.orgs
@@ -67,9 +68,11 @@ export function Companies({ toast }: { toast: Toast }) {
     <div className="stack" style={{ gap: 16 }}>
       <ListBar q={q} setQ={setQ} placeholder="Search company or domain" count={list.length} noun="company"
         sorts={[["name", "Name A–Z"], ["newest", "Newest first"], ["seats", "Most seats used"]]} sort={sort} setSort={setSort}
-        filters={[["all", "All", n("all")], ["nodomain", "Domain needed", n("nodomain")], ["nomain", "No admin yet", n("nomain")], ["full", "Seats full", n("full")], ["paused", "Paused", n("paused")]]} filter={filter} setFilter={setFilter}>
-        <Link className="btn" href="/admin/companies/import">Import from Excel</Link>
-        <button className="btn" onClick={() => downloadCsv("ai-xchange-companies.csv", [["Name", "Domain", "Type", "Main account holder", "Seats used", "Seat limit", "Admins", "Status"], ...list.map(o => [o.name, o.domain, o.type, [o.mainName, o.mainEmail].filter(Boolean).join(" · "), seatsUsed(o.id), o.seatLimit, adminsOf(db, o.id).map(a => a.email).join("; ") || o.mainEmail, o.status])])}>Export</button>
+        filters={[["all", "All", n("all")], ["nodomain", "Domain needed", n("nodomain")], ["nomain", "No admin named", n("nomain")], ["waiting", "Waiting to activate", n("waiting")], ["full", "Seats full", n("full")], ["paused", "Paused", n("paused")]]} filter={filter} setFilter={setFilter}>
+        <Menu label="More">
+          <Link href="/admin/companies/import">Import from Excel</Link>
+          <button type="button" onClick={() => downloadCsv("ai-xchange-companies.csv", [["Name", "Domain", "Type", "Main account holder", "Seats used", "Seat limit", "Admins", "Status"], ...list.map(o => [o.name, o.domain, o.type, [o.mainName, o.mainEmail].filter(Boolean).join(" · "), seatsUsed(o.id), o.seatLimit, adminsOf(db, o.id).map(a => a.email).join("; ") || o.mainEmail, o.status])])}>Export to Excel (CSV)</button>
+        </Menu>
         {!adding && <button className="btn primary" onClick={() => setAdding(true)}>+ Whitelist a company</button>}
       </ListBar>
       {adding && <Reveal><AddCompany toast={toast} onDone={() => setAdding(false)} /></Reveal>}
@@ -80,10 +83,10 @@ export function Companies({ toast }: { toast: Toast }) {
             const admins = adminsOf(db, o.id);
             return (
               <tr key={o.id} className="row-link" onClick={e => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/admin/companies/${o.id}`); }}>
-                <td><b>{o.name}</b>{o.status !== "active" && <> <span className="badge red">Paused</span></>}<div className="small muted">{o.type.replace(" Member", "")} · added {fmtDate(o.whitelistedOn)}</div></td>
-                <td>{o.domain ? `@${o.domain}` : <span className="badge red">Domain needed</span>}</td>
+                <td style={{ minWidth: 220 }}><b>{o.name}</b>{o.status !== "active" && <> <span className="badge red">Paused</span></>}<div className="small muted nw">{o.type.replace(" Member", "")} · added {fmtDate(o.whitelistedOn)}</div></td>
+                <td className="nw">{o.domain ? `@${o.domain}` : o.sharedDomain ? <span className="small">@{o.sharedDomain} <span className="badge">shared</span></span> : <span className="badge red">Domain needed</span>}</td>
                 <td><SeatDots used={seatsUsed(o.id)} limit={o.seatLimit} /></td>
-                <td>{admins.length ? admins.map(a => <div key={a.id}>{a.name}</div>) : o.mainEmail ? <span className="small">{o.mainName ? <>{o.mainName}<br /></> : null}{o.mainEmail}<br /><span className="badge orange">Not registered yet</span></span> : <span className="badge">Not set</span>}</td>
+                <td>{admins.length ? admins.map(a => <div key={a.id}>{a.name}</div>) : o.mainEmail ? <div className="stack" style={{ gap: 3 }}><span>{o.mainName || o.mainEmail}</span>{o.mainName && <span className="small muted ellipsis" title={o.mainEmail}>{o.mainEmail}</span>}<span className="badge orange" style={{ alignSelf: "flex-start" }}>Waiting to activate</span></div> : <span className="badge">Not set</span>}</td>
                 <td><Link className="btn sm" href={`/admin/companies/${o.id}`}>Manage</Link></td>
               </tr>);
           })}</tbody>
@@ -206,8 +209,8 @@ export function Individuals({ toast }: { toast: Toast }) {
   const pg = usePaged(list, 20);
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <form className="card stack" style={{ gap: 14 }} onSubmit={e => { e.preventDefault(); setErr(null); const r = addIndividual(f); if (!r.ok) return setErr(r); toast(r.msg || "Added"); setF({ email: "", name: "", pikomNo: "", renewal: "" }); }}>
-        <h2 className="h3">Whitelist an individual member <Tip text={TIP.individual} /></h2>
+      <Collapse title={<>Whitelist an individual member <Tip text={TIP.individual} /></>} sub="People who joined PIKOM in their own name." open={db.individuals.length === 0}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={e => { e.preventDefault(); setErr(null); const r = addIndividual(f); if (!r.ok) return setErr(r); toast(r.msg || "Added"); setF({ email: "", name: "", pikomNo: "", renewal: "" }); }}>
         <div className="form-grid">
           <Field label="Email" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} hint="Personal email is fine" />
           <Field label="Full name" required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
@@ -215,6 +218,7 @@ export function Individuals({ toast }: { toast: Toast }) {
         {err && <ErrorBox code={err.code} msg={err.msg} />}
         <div><button className="btn primary">Whitelist email</button></div>
       </form>
+      </Collapse>
       <ListBar q={q} setQ={setQ} placeholder="Search name or email" count={list.length} noun="individual member"
         filters={[["all", "All", db.individuals.length], ["reg", "Registered", db.individuals.filter(i => reg(i.email)).length], ["not", "Not registered yet", db.individuals.filter(i => !reg(i.email)).length]]} filter={filter} setFilter={setFilter} />
       {list.length === 0 ? <div className="empty">No individual members match.</div> : <>
@@ -332,17 +336,18 @@ export function AdminRoles({ toast }: { toast: Toast }) {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="grid2">
-        <div className="card stack" style={{ gap: 4 }}><span className="badge dark" style={{ alignSelf: "flex-start" }}>Super admin</span><p className="small">{TIP.superAdmin}</p></div>
-        <div className="card stack" style={{ gap: 4 }}><span className="badge dark" style={{ alignSelf: "flex-start" }}>PIKOM admin</span><p className="small">{TIP.pikomAdmin}</p></div>
+        <div className="card stack role-card"><span className="badge dark" style={{ alignSelf: "flex-start" }}>Super admin</span><p className="small muted">{TIP.superAdmin}</p></div>
+        <div className="card stack role-card"><span className="badge dark" style={{ alignSelf: "flex-start" }}>PIKOM admin</span><p className="small muted">{TIP.pikomAdmin}</p></div>
       </div>
-      <form className="card stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); setErr(null); const r = addStaff(f.email, f.name, f.level); if (!r.ok) return setErr(r); toast(r.msg || "Added"); setF({ email: "", name: "", level: "content" }); }}>
-        <h2 className="h3">Give site admin access</h2>
+      <Collapse title="+ Give someone site admin access" sub="Super admins manage everything; PIKOM admins manage content.">
+      <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); setErr(null); const r = addStaff(f.email, f.name, f.level); if (!r.ok) return setErr(r); toast(r.msg || "Added"); setF({ email: "", name: "", level: "content" }); }}>
         <div className="form-grid"><Field label="Email" type="email" required value={f.email} onChange={e => setF({ ...f, email: e.target.value })} hint="Can be someone who already has a member account" /><Field label="Name (new accounts only)" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
           <label className="field"><span className="lbl">Access<Tip text={`${TIP.superAdmin} ${TIP.pikomAdmin}`} /></span><select className="select" value={f.level} onChange={e => setF({ ...f, level: e.target.value as "content" | "super" })}><option value="content">PIKOM admin</option><option value="super">Super admin</option></select></label></div>
         {err && <ErrorBox code={err.code} msg={err.msg} />}
         <div><button className="btn primary">Give access</button></div>
         <p className="small muted">New accounts get the temporary password demo1234.</p>
       </form>
+      </Collapse>
       <div className="table-wrap"><table>
         <thead><tr><th>Person</th><th>Site role</th><th>Last sign-in</th><th><span style={SR}>Actions</span></th></tr></thead>
         <tbody>{staff.map(u => <tr key={u.id}><td><b><Link href={`/admin/people/${u.id}`}>{u.name}</Link></b><div className="small" style={{ wordBreak: "break-all" }}>{u.email}</div></td><td><span className="badge dark">{u.staff === "super" || u.role === "superadmin" ? "Super admin" : "PIKOM admin"}</span>{u.staff && <div className="small muted">also {roleLabel(u.role).toLowerCase()}</div>}</td><td className="small">{u.lastSignIn || "—"}</td><td>{u.id !== me!.id && <button className="btn sm danger" onClick={async () => { if (await ask(`Remove ${u.name}'s site admin access?`, { ok: "Remove access", detail: u.orgId ? "They keep their member account." : "Their admin-only account is removed." })) { removeStaff(u.id); toast("Access removed"); } }}>Remove access</button>}</td></tr>)}</tbody>
@@ -361,33 +366,26 @@ export function SiteSettings({ toast }: { toast: Toast }) {
   return (
     <form className="stack" style={{ gap: 16 }} onSubmit={save}>
       {err && <ErrorBox code={err.code} msg={err.msg} />}
-      <div className="card stack" style={{ gap: 12 }}>
-        <h2 className="h3">Home page figures</h2>
+      <Collapse title="Home page figures" sub="Numbers shown in the home page banner." open>
         <div className="form-grid">
           <Field label="PIKOM member companies" tip={TIP.statMembers} value={f.memberCompaniesStat} onChange={e => setF({ ...f, memberCompaniesStat: e.target.value })} />
           <p className="small muted" style={{ alignSelf: "end" }}>Companies on AI Xchange is counted automatically: {db.orgs.length} today.</p>
         </div>
-      </div>
-      <div className="card stack" style={{ gap: 12 }}>
-        <h2 className="h3">Secretariat contact</h2>
-        <p className="small muted">Shown on the Membership page and in help messages.</p>
+      </Collapse>
+      <Collapse title="Secretariat contact" sub="Shown on the Membership page and in help messages.">
         <div className="form-grid">
           <Field label="Email" type="email" value={f.secretariatEmail} onChange={e => setF({ ...f, secretariatEmail: e.target.value })} placeholder="secretariat@pikom.org.my" />
           <Field label="Phone" type="tel" value={f.secretariatPhone} onChange={e => setF({ ...f, secretariatPhone: e.target.value })} placeholder="+60 3-…" />
         </div>
-      </div>
-      <div className="card stack" style={{ gap: 12 }}>
-        <h2 className="h3">Company limits</h2>
+      </Collapse>
+      <Collapse title="Company limits" sub="Seats and admins per company.">
         <div className="form-grid">
           <Field label="Default seats per company" tip={TIP.defaultSeats} type="number" min={1} max={50} value={f.defaultSeatLimit} onChange={e => setF({ ...f, defaultSeatLimit: Number(e.target.value) })} />
           <Field label="Max company admins" tip={TIP.maxAdmins} type="number" min={1} max={5} value={f.maxAdmins} onChange={e => setF({ ...f, maxAdmins: Number(e.target.value) })} />
         </div>
-      </div>
-      <div className="card stack" style={{ gap: 8 }}>
-        <h2 className="h3">Announcement banner</h2>
-        <p className="small muted">Managed under <Link href="/admin/announcements">Content → Announcements</Link>.</p>
-      </div>
-      <div><button className="btn primary">Save settings</button></div>
+      </Collapse>
+      <p className="small muted">The announcement banner is managed under <Link href="/admin/announcements">Content → Announcements</Link>.</p>
+      <div className="save-bar"><button className="btn primary">Save settings</button></div>
     </form>
   );
 }

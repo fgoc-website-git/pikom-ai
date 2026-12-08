@@ -25,11 +25,11 @@ function Inner() {
           <Avatar name={org.name} logo={org.profile.logo} lg />
           <div className="stack" style={{ gap: 4 }}>
             <h1 className="h2">{org.name}</h1>
-            <span className="small muted">{org.type} · {org.domain ? `@${org.domain}` : "domain not set"} · whitelisted {fmtDate(org.whitelistedOn)}</span>
+            <span className="small muted">{org.type} · {org.domain ? `@${org.domain}` : org.sharedDomain ? `shares @${org.sharedDomain}` : "domain not set"} · whitelisted {fmtDate(org.whitelistedOn)}</span>
             <span className="row" style={{ gap: 6 }}>
               {org.status === "active" ? <span className="badge green">Active</span> : <span className="badge red">Paused</span>}
-              {!org.domain && <span className="badge red">Domain needed</span>}
-              <span className="badge">{admins.length ? `Admin: ${admins.map(a => a.name).join(", ")}` : org.mainEmail ? `Main account holder (not activated): ${org.mainName ? org.mainName + " · " : ""}${org.mainEmail}` : "No company admin yet"}</span>
+              {!org.domain && !org.sharedDomain && <span className="badge red">Domain needed</span>}
+              <span className="badge">{admins.length ? `Admin: ${admins.map(a => a.name).join(", ")}` : org.mainEmail ? `Waiting to activate: ${org.mainName ? org.mainName + " · " : ""}${org.mainEmail}` : "No company admin yet"}</span>
             </span>
           </div>
         </div>
