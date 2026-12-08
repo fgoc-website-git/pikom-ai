@@ -97,7 +97,7 @@ export function EventsAdmin() {
   const n = (k: string) => db.events.filter(tests[k]).length;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <ListBar q={q} setQ={setQ} placeholder="Search events" count={list.length} noun="event"
+      <ListBar q={q} setQ={setQ} placeholder="Search events…" count={list.length} noun="event"
         filters={[["all", "All", n("all")], ["upcoming", "Upcoming", n("upcoming")], ["draft", "Drafts", n("draft")], ["past", "Past", n("past")], ["cancelled", "Cancelled", n("cancelled")]]} filter={filter} setFilter={setFilter}>
         <Link className="btn primary" href="/admin/events/new">+ New event</Link>
       </ListBar>
@@ -181,7 +181,7 @@ export function InsightsAdmin() {
   const n = (k: string) => db.content.filter(tests[k]).length;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <ListBar q={q} setQ={setQ} placeholder="Search title or source" count={list.length} noun="item"
+      <ListBar q={q} setQ={setQ} placeholder="Search insights…" count={list.length} noun="item"
         filters={[["all", "All", n("all")], ["policy", "Policy & governance", n("policy")], ["research", "Research", n("research")], ["news", "News", n("news")], ["featured", "Featured", n("featured")], ["draft", "Drafts", n("draft")]]} filter={filter} setFilter={setFilter}>
         <Link className="btn primary" href="/admin/insights/new">+ New item</Link>
       </ListBar>
@@ -259,7 +259,7 @@ export function PostsAdmin({ toast }: { toast: Toast }) {
   const jobs = db.jobs.filter(j => m(j.title + j.company) && (filter === "all" || (filter === "hidden" ? j.hidden : filter === "jobs")));
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <ListBar q={q} setQ={setQ} placeholder="Search posts" count={rfps.length + jobs.length} noun="post"
+      <ListBar q={q} setQ={setQ} placeholder="Search posts…" count={rfps.length + jobs.length} noun="post"
         filters={[["all", "All"], ["rfps", "RFPs", db.rfps.length], ["jobs", "Jobs", db.jobs.length], ["hidden", "Hidden", db.rfps.filter(r => r.hidden).length + db.jobs.filter(j => j.hidden).length]]} filter={filter} setFilter={setFilter} />
       <p className="small muted">{TIP.postChecks}</p>
       {filter !== "jobs" && <><h2 className="h3">RFPs ({rfps.length})</h2>
@@ -323,7 +323,7 @@ export function ActivityLog({ toast }: { toast: Toast }) {
             {(isSuper(me) || t.kind !== "org") && <button className="btn sm" onClick={async () => { const r = await restore(t.id); if (r.ok) toast(r.msg || "Restored"); else window.alert(`${r.code}: ${r.msg}`); }}>Restore</button>}
           </div>))}
       </div>
-      <ListBar q={q} setQ={setQ} placeholder="Search the log (name, company, action)" count={list.length} noun="entry">
+      <ListBar q={q} setQ={setQ} placeholder="Search the log…" count={list.length} noun="entry">
         <button className="btn" onClick={() => downloadCsv("ai-xchange-activity-log.csv", [["When", "Who", "What"], ...list.map(l => [l.at, l.who, l.what])])}>Export</button>
       </ListBar>
       <div className="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>{pg.rows.map((l, i) => <tr key={i}><td className="nw small">{l.at}</td><td>{l.who}</td><td>{l.what}</td></tr>)}</tbody></table></div>

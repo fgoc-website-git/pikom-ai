@@ -66,7 +66,7 @@ export function Companies({ toast }: { toast: Toast }) {
   const n = (k: string) => db.orgs.filter(tests[k]).length;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <ListBar q={q} setQ={setQ} placeholder="Search company or domain" count={list.length} noun="company"
+      <ListBar q={q} setQ={setQ} placeholder="Search companies…" count={list.length} noun="company"
         sorts={[["name", "Name A–Z"], ["newest", "Newest first"], ["seats", "Most seats used"]]} sort={sort} setSort={setSort}
         filters={[["all", "All", n("all")], ["nodomain", "Domain needed", n("nodomain")], ["nomain", "No admin named", n("nomain")], ["waiting", "Waiting to activate", n("waiting")], ["full", "Seats full", n("full")], ["paused", "Paused", n("paused")]]} filter={filter} setFilter={setFilter}>
         <Menu label="More">
@@ -85,9 +85,9 @@ export function Companies({ toast }: { toast: Toast }) {
               <tr key={o.id} className="row-link" onClick={e => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/admin/companies/${o.id}`); }}>
                 <td style={{ minWidth: 220 }}><b>{o.name}</b>{o.status !== "active" && <> <span className="badge red">Paused</span></>}<div className="small muted nw">{o.type.replace(" Member", "")} · added {fmtDate(o.whitelistedOn)}</div></td>
                 <td className="nw">{o.domain ? `@${o.domain}` : o.sharedDomain ? <span className="small">@{o.sharedDomain} <span className="badge">shared</span></span> : <span className="badge red">Domain needed</span>}</td>
-                <td><SeatDots used={seatsUsed(o.id)} limit={o.seatLimit} /></td>
-                <td>{admins.length ? admins.map(a => <div key={a.id}>{a.name}</div>) : o.mainEmail ? <div className="stack" style={{ gap: 3 }}><span>{o.mainName || o.mainEmail}</span>{o.mainName && <span className="small muted ellipsis" title={o.mainEmail}>{o.mainEmail}</span>}<span className="badge orange" style={{ alignSelf: "flex-start" }}>Waiting to activate</span></div> : <span className="badge">Not set</span>}</td>
-                <td><Link className="btn sm" href={`/admin/companies/${o.id}`}>Manage</Link></td>
+                <td className="nw">{seatsUsed(o.id)} / {o.seatLimit}</td>
+                <td style={{ maxWidth: 260 }}>{admins.length ? admins.map(a => <div key={a.id}>{a.name}</div>) : o.mainEmail ? <div className="stack" style={{ gap: 3 }}><span>{o.mainName || o.mainEmail}</span>{o.mainName && <span className="small muted ellipsis" title={o.mainEmail}>{o.mainEmail}</span>}<span className="badge orange" style={{ alignSelf: "flex-start" }}>Waiting to activate</span></div> : <span className="badge">Not set</span>}</td>
+                <td className="nw" style={{ width: 1, textAlign: "right" }}><Link className="btn sm" href={`/admin/companies/${o.id}`}>Manage</Link></td>
               </tr>);
           })}</tbody>
         </table></div>
@@ -219,7 +219,7 @@ export function Individuals({ toast }: { toast: Toast }) {
         <div><button className="btn primary">Whitelist email</button></div>
       </form>
       </Collapse>
-      <ListBar q={q} setQ={setQ} placeholder="Search name or email" count={list.length} noun="individual member"
+      <ListBar q={q} setQ={setQ} placeholder="Search people…" count={list.length} noun="individual member"
         filters={[["all", "All", db.individuals.length], ["reg", "Registered", db.individuals.filter(i => reg(i.email)).length], ["not", "Not registered yet", db.individuals.filter(i => !reg(i.email)).length]]} filter={filter} setFilter={setFilter} />
       {list.length === 0 ? <div className="empty">No individual members match.</div> : <>
         <div className="table-wrap"><table>
@@ -250,7 +250,7 @@ export function People() {
   const pg = usePaged(list, 25);
   return (
     <div className="stack" style={{ gap: 12 }}>
-      <ListBar q={q} setQ={setQ} placeholder="Search name, email or company" count={list.length} noun="person"
+      <ListBar q={q} setQ={setQ} placeholder="Search people…" count={list.length} noun="person"
         sorts={[["name", "Name A–Z"], ["recent", "Last signed in"], ["joined", "Newest accounts"]]} sort={sort} setSort={setSort}
         filters={[["all", "All", db.users.length], ...roles.map(r => [r, roleLabel(r), db.users.filter(u => u.role === r).length] as [string, string, number]), ["staff", "Site admins", db.users.filter(u => u.staff || u.role === "superadmin" || u.role === "contentadmin").length]]} filter={role} setFilter={setRole}>
         <button className="btn" onClick={() => downloadCsv("ai-xchange-people.csv", [["Name", "Email", "Company", "Role", "Job title", "Phone", "Joined", "Last sign-in"], ...list.map(u => [u.name, u.email, orgNameOf(db, u), roleLabel(u.role), u.jobTitle, u.phone, u.createdOn, u.lastSignIn || ""])])}>Export to Excel (CSV)</button>

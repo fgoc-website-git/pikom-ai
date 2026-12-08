@@ -140,8 +140,8 @@ export function ListBar({ q, setQ, placeholder, filters, filter, setFilter, sort
     <div className="listbar">
       <div className="listbar-row">
         <input className="input listbar-q" type="search" aria-label={placeholder} placeholder={placeholder} value={q} onChange={e => setQ(e.target.value)} />
-        {filters && setFilter && <label className="listbar-sel"><span>Show</span><select className="select" value={filter} onChange={e => setFilter(e.target.value)}>{filters.map(([k, l, n]) => <option key={k} value={k}>{l}{n !== undefined ? ` (${n})` : ""}</option>)}</select></label>}
-        {sorts && setSort && <label className="listbar-sel"><span>Sort</span><select className="select" value={sort} onChange={e => setSort(e.target.value)}>{sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+        {filters && setFilter && <select className="select listbar-sel" aria-label="Show" value={filter} onChange={e => setFilter(e.target.value)}>{filters.map(([k, l, n]) => <option key={k} value={k}>Show: {l}{n !== undefined ? ` (${n})` : ""}</option>)}</select>}
+        {sorts && setSort && <select className="select listbar-sel" aria-label="Sort" value={sort} onChange={e => setSort(e.target.value)}>{sorts.map(([k, l]) => <option key={k} value={k}>Sort: {l}</option>)}</select>}
         {children && <div className="listbar-actions">{children}</div>}
       </div>
       <span className="small muted">{count} {count === 1 ? noun : plural(noun)}</span>
