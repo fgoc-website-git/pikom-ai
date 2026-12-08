@@ -43,8 +43,8 @@ export default function Members() {
         <div className="grid">
           {list.slice(0, shown).map(c => (
             <Link key={c.org.id} href={`/members/${c.slug}`} className="card stack" style={{ gap: 10, color: "var(--ink)" }}>
-              <div className="row" style={{ flexWrap: "nowrap" }}><Avatar name={c.name} logo={c.logo} />
-                <span className="stack" style={{ gap: 0, minWidth: 0 }}><span style={{ fontWeight: 600 }}>{c.name}</span><span className="verified">✓ Verified member</span></span></div>
+              <div className="mc-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} loading="lazy" /> : <Avatar name={c.name} lg />}</div>
+              <div className="stack" style={{ gap: 2 }}><span style={{ fontWeight: 600, lineHeight: 1.3 }}>{c.name}</span><span className="verified">✓ Verified member</span></div>
               {full && <p className="small muted" style={{ fontSize: 14 }}>{c.tagline}</p>}
               <div className="row" style={{ gap: 6, marginTop: "auto" }}>
                 {c.categories.length > 0 && <span className="badge" title={c.categories.join(", ")}>{catLabel(c.categories)}</span>}

@@ -104,7 +104,7 @@ export default function Home() {
       <Carousel title="Our members" sub="Verified PIKOM member companies on AI Xchange." moreHref="/members" moreLabel="All members" label="member companies">
         {carousel.map(c => (
           <Link role="listitem" key={c.org.id} href={`/members/${c.slug}`} className="card stack mc-card" style={{ gap: 10, color: "var(--ink)" }}>
-            <div className="row" style={{ flexWrap: "nowrap" }}><Avatar name={c.name} logo={c.logo} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><span style={{ fontWeight: 600 }}>{c.name}</span><span className="verified">✓ Verified member</span></span></div>
+            <div className="mc-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} loading="lazy" /> : <Avatar name={c.name} lg />}</div><div className="stack" style={{ gap: 2 }}><span style={{ fontWeight: 600, lineHeight: 1.3 }}>{c.name}</span><span className="verified">✓ Verified member</span></div>
             <p className="small muted mc-about">{c.tagline}</p>
             {c.categories.length > 0 && <span className="badge" style={{ alignSelf: "flex-start", marginTop: "auto" }} title={c.categories.join(", ")}>{catLabel(c.categories)}</span>}
           </Link>))}
