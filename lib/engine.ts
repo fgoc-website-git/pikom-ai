@@ -37,6 +37,9 @@ export interface Org {
   seatLimit: number; status: "active" | "suspended"; whitelistedOn: string; renewal: string; profile: CompanyProfile;
   /** Name of the main account holder (the person PIKOM names as company admin), for records and to pre-fill activation. */
   mainName?: string;
+  /** Set when another member company already uses this email domain (e.g. two NTT DATA companies on nttdata.com).
+   *  Then this company has no domain of its own: its main account holder is matched by exact email and adds colleagues from the company page. */
+  sharedDomain?: string;
 }
 export interface Individual { email: string; name: string; pikomNo: string; whitelistedOn: string; renewal: string; }
 export interface User {
@@ -160,6 +163,31 @@ export function normalize(d: DB): DB {
   if (!out.migrations!.includes("research-links-2026-11")) {
     out.content = out.content.map(c => c.fileUrl && /pikom\.org\.my\/research-white-paper\/?$/.test(c.url) ? { ...c, url: "" } : c);
     out.migrations = [...out.migrations!, "research-links-2026-11"];
+  }
+  // 8 Dec 2026: real PIKOM member companies arrive from the Secretariat. Remove every sample company,
+  // account and test item; keep real accounts (anyone not on the sample list) and Forest Interactive.
+  if (!out.migrations!.includes("real-members-2026-12")) {
+    const sampleEmails = new Set(["admin@pikom.org.my", "content@pikom.org.my", "colleague@forest-interactive.com", "main@demo-company.com.my",
+      "user1@demo-company.com.my", "user2@demo-company.com.my", "user3@demo-company.com.my", "user4@demo-company.com.my",
+      "individual.sample@gmail.com", "guest.sample@gmail.com"]);
+    const gone = new Set(out.users.filter(u => sampleEmails.has(u.email)).map(u => u.id));
+    const goneEmail = (e: string) => sampleEmails.has(e);
+    out.users = out.users.filter(u => !gone.has(u.id));
+    out.individuals = out.individuals.filter(i => !["individual.sample@gmail.com", "new.individual@outlook.com"].includes(i.email));
+    // Seed companies: "demo" and the placeholder member list (ids m1, m2…). Keep any that real people have already joined.
+    const isSeedOrg = (id: string) => id === "demo" || /^m\d+$/.test(id);
+    const inUse = new Set(out.users.map(u => u.orgId).filter(Boolean) as string[]);
+    out.orgs = out.orgs.filter(o => !isSeedOrg(o.id) || inUse.has(o.id))
+      .map(o => isSeedOrg(o.id) || o.id === "fi" ? { ...o, pikomNo: "", renewal: "", profile: { ...emptyProfile(), logo: o.profile.logo } } : o);
+    const orgIds = new Set(out.orgs.map(o => o.id));
+    out.rfps = out.rfps.filter(r => !goneEmail(r.postedBy));
+    out.jobs = out.jobs.filter(j => !goneEmail(j.postedBy) && !/sample/i.test(j.title) && (!j.orgId || orgIds.has(j.orgId)));
+    out.events = out.events.map(e => ({ ...e, registrations: e.registrations.filter(r => !gone.has(r.userId)) }));
+    out.spotlight = out.spotlight.filter(id => orgIds.has(id));
+    out.announcements = out.announcements.filter(a => !a.text.startsWith("Preview of AI Xchange for PIKOM review"));
+    out.trash = [];
+    out.log = [{ at: stamp(), who: "System", what: "Sample companies, accounts and test items removed; ready for the PIKOM member list" }];
+    out.migrations = [...out.migrations!, "real-members-2026-12"];
   }
   // 23 Nov 2026: PIKOM AI Chapter members briefing deck (15 Oct 2026), supplied by Ritesh.
   if (!out.migrations!.includes("deck-2026-11")) {
@@ -404,7 +432,7 @@ export function checkEmail(db: DB, raw: string): Check {
   if (db.users.some(u => u.email === email)) return { ok: false, code: ERR.ALREADY_REGISTERED, msg: "This email already has an AI Xchange account. Sign in instead, or reset your password." };
   if (db.individuals.some(i => i.email === email)) return { ok: true, kind: "individual" };
   const dom = domainOf(email);
-  const org = db.orgs.find(o => o.domain && o.domain === dom);
+  const org = db.orgs.find(o => o.sharedDomain && o.mainEmail === email) || db.orgs.find(o => o.domain && o.domain === dom);
   if (!org) {
     if (PUBLIC_EMAIL_DOMAINS.includes(dom)) return { ok: false, code: ERR.PUBLIC_EMAIL, msg: "This personal email isn't linked to a PIKOM membership. Individual members: ask the PIKOM secretariat to whitelist this exact email. You can also continue with a free guest account." };
     return { ok: false, code: ERR.NOT_WHITELISTED, msg: `Your company domain (@${dom}) is not registered with AI Xchange. Contact PIKOM to sign up as a member, or, if your company is already a PIKOM member, ask the site admin to whitelist your domain. You can also continue with a free guest account.` };
@@ -493,7 +521,8 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       const email = String(raw || "").trim().toLowerCase(); const o = db.orgs.find(x => x.id === orgId);
       const mainName = rawName === undefined ? o?.mainName : String(rawName || "").trim().slice(0, 120);
       if (!o) return no("AX-404", "Company not found.");
-      if (email && o.domain && domainOf(email) !== o.domain) return no("AX-304", `The admin's email must end in @${o.domain}.`);
+      const od = o.domain || o.sharedDomain;
+      if (email && od && domainOf(email) !== od) return no("AX-304", `The admin's email must end in @${od}.`);
       const u = db.users.find(x => x.email === email && x.orgId === orgId);
       if (u && u.role !== "main" && adminsOf(db, orgId).length >= settingsOf(db).maxAdmins) return no("AX-110", `${o.name} already has ${settingsOf(db).maxAdmins} company admins. Change one of them to another role first.`);
       return ok({ ...db, orgs: db.orgs.map(x => x.id === orgId ? { ...x, mainEmail: email, mainName } : x), users: db.users.map(x => u && x.id === u.id ? { ...x, role: "main" } : x) },
@@ -560,8 +589,9 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       const o = db.orgs.find(x => x.id === orgId); const e = String(email || "").trim().toLowerCase();
       const wanted: Role = COMPANY_ROLES.includes(roleArg) ? roleArg : "member";
       if (!o) return no("AX-101", "Unknown company.");
-      if (!o.domain) return no("AX-101", "Add the company's email domain first.");
-      if (domainOf(e) !== o.domain) return no("AX-304", `Email must end in @${o.domain}.`);
+      const od = o.domain || o.sharedDomain;
+      if (!od) return no("AX-101", "Add the company's email domain first.");
+      if (domainOf(e) !== od) return no("AX-304", `Email must end in @${od}.`);
       if (db.users.some(u => u.email === e)) return no(ERR.ALREADY_REGISTERED, "This email is already registered.");
       if (seatsUsedIn(db, orgId) >= o.seatLimit) return no(ERR.SEATS_FULL, `All ${o.seatLimit} seats are used. Remove someone first.`);
       if (wanted === "main" && adminsOf(db, orgId).length >= settingsOf(db).maxAdmins) return no("AX-110", `A company can have up to ${settingsOf(db).maxAdmins} admins.`);
@@ -701,12 +731,12 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       if (!sup) return deny;
       const rows = (args[0] || []) as { name: string; domain: string; type: MemberType; mainEmail: string; mainName?: string; pikomNo: string; renewal: string; category: string; about: string; website?: string; capabilities?: string[]; industries?: string[]; state?: string; employees?: string; phone?: string; linkedin?: string; logo?: string }[];
       const str = (v: unknown, max = 400) => String(v ?? "").trim().slice(0, max);
-      const arr = (v: unknown) => (Array.isArray(v) ? v : []).map(x => str(x, 80)).filter(Boolean).slice(0, 20);
+      const arr = (v: unknown) => (Array.isArray(v) ? v : []).map(x => str(x, 600)).filter(Boolean).slice(0, 30);
       /** Profile fields from the import. For an existing company only empty fields are filled. */
       const prof = (r: typeof rows[number], cur?: CompanyProfile): CompanyProfile => {
         const base = cur || emptyProfile();
         const pickS = (k: "about" | "website" | "category" | "state" | "employees" | "phone" | "linkedin", max = 400) => base[k] || str((r as Record<string, unknown>)[k], max);
-        return { ...base, about: pickS("about"), website: pickS("website", 200), category: pickS("category", 60), state: pickS("state", 60), employees: pickS("employees", 30), phone: pickS("phone", 40), linkedin: pickS("linkedin", 200),
+        return { ...base, about: pickS("about", 1200), website: pickS("website", 200), category: pickS("category", 600), state: pickS("state", 60), employees: pickS("employees", 30), phone: pickS("phone", 40), linkedin: pickS("linkedin", 200),
           capabilities: base.capabilities?.length ? base.capabilities : arr(r.capabilities), industries: base.industries?.length ? base.industries : arr(r.industries), logo: base.logo || str(r.logo, 400) || undefined };
       };
       let d = db; let added = 0, updated = 0; const skipped: string[] = [];
@@ -717,14 +747,17 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
         if (dom && (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dom) || PUBLIC_EMAIL_DOMAINS.includes(dom))) { skipped.push(`${name}: invalid domain`); continue; }
         if (main && dom && domainOf(main) !== dom) { skipped.push(`${name}: admin email not on @${dom}`); continue; }
         const byDomain = dom ? d.orgs.find(o => o.domain === dom) : undefined;
-        const byName = d.orgs.find(o => o.name.toLowerCase() === name.toLowerCase());
-        const target = byDomain || byName;
+        const nn = (x: string) => x.toLowerCase().replace(/\(m\)|sdn\.?\s*bhd\.?|berhad|[^a-z0-9]/g, "");
+        const byName = d.orgs.find(o => nn(o.name) === nn(name));
+        // Same domain, different company (e.g. two NTT DATA entities): list it separately on a shared domain.
+        const shared = !!byDomain && !byName && !!main;
+        const target = shared ? undefined : byDomain || byName;
         if (target) {
           if (byDomain && byName && byDomain.id !== byName.id) { skipped.push(`${name}: domain already used by ${byDomain.name}`); continue; }
           d = { ...d, orgs: d.orgs.map(o => o.id !== target.id ? o : { ...o, domain: o.domain || dom, mainEmail: o.mainEmail || main, mainName: o.mainName || (o.mainEmail && o.mainEmail !== main ? undefined : str(r.mainName, 120) || undefined), pikomNo: r.pikomNo || o.pikomNo, renewal: r.renewal || o.renewal, type: r.type || o.type, profile: prof(r, o.profile) }) };
           updated++;
         } else {
-          const o: Org = { id: uid() || rand(), domain: dom, name, type: r.type || "Ordinary Member", pikomNo: r.pikomNo || "", mainEmail: main, mainName: str(r.mainName, 120) || undefined, seatLimit: settingsOf(d).defaultSeatLimit, status: "active", whitelistedOn: today(), renewal: r.renewal || "", profile: prof(r) };
+          const o: Org = { id: uid() || rand(), domain: shared ? "" : dom, ...(shared ? { sharedDomain: dom } : {}), name, type: r.type || "Ordinary Member", pikomNo: r.pikomNo || "", mainEmail: main, mainName: str(r.mainName, 120) || undefined, seatLimit: settingsOf(d).defaultSeatLimit, status: "active", whitelistedOn: today(), renewal: r.renewal || "", profile: prof(r) };
           d = { ...d, orgs: [...d.orgs, o] }; added++;
         }
       }

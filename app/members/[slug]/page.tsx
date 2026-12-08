@@ -23,7 +23,7 @@ export default function Profile() {
         <Avatar name={c.name} logo={c.logo} lg />
         <div className="stack" style={{ flex: "1 1 360px", gap: 8 }}>
           <h1 className="h2">{c.org.name}</h1>
-          <div className="row" style={{ gap: 6 }}><span className="badge green">Verified PIKOM member</span><span className="badge">{c.org.type}</span>{c.category && <span className="badge">{c.category}</span>}</div>
+          <div className="row" style={{ gap: 6 }}><span className="badge green">Verified PIKOM member</span><span className="badge">{c.org.type}</span>{c.categories.map(k => <span key={k} className="badge">{k}</span>)}</div>
           {full ? <p style={{ fontSize: 16 }}>{c.tagline}</p> : null}
         </div>
         {full && <div className="stack" style={{ gap: 8 }}>

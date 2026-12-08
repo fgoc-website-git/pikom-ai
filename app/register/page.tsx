@@ -83,14 +83,6 @@ export default function Register() {
           
         </form>)}
 
-      <div className="card stack" style={{ gap: 8, marginTop: 20 }}>
-        <h2 className="h3">Try these during the PIKOM review</h2>
-        <ul className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.9 }}>
-          <li><code>anyone@demo-company.com.my</code> — sample company has used all 5 seats (AX-102)</li>
-          <li><code>someone@unknown-co.com</code> — not whitelisted (AX-101) → offered a guest account</li>
-          <li><code>new.individual@outlook.com</code> — whitelisted individual member</li>
-        </ul>
-      </div>
     </div>
   );
 }

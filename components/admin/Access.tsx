@@ -113,7 +113,8 @@ const HEADS: [ImportKey, RegExp][] = [["mainEmail", /(admin|holder|main account)
   ["logo", /logo/], ["phone", /phone|tel/], ["capabilities", /capabilit/], ["industries", /industr/], ["employees", /employee|staff|size/], ["state", /^state|location|hq/], ["category", /categ/], ["about", /about|desc/], ["name", /company name|^name|^company/]];
 const IGNORE = /note|check|status|remark/;
 const LIST_KEYS: ImportKey[] = ["capabilities", "industries"];
-const splitList = (v: string) => v.split(/[;\n,]/).map(x => x.trim()).filter(Boolean);
+/** Semicolons (or new lines) separate items when present, so items like "Banking, Finance & Insurance" stay whole; a written sentence stays as one item; otherwise commas separate. */
+const splitList = (v: string) => /[;\n]/.test(v) ? v.split(/[;\n]/).map(x => x.trim()).filter(Boolean) : /\.\s/.test(v) ? [v.trim()].filter(Boolean) : v.split(",").map(x => x.trim()).filter(Boolean);
 function toRows(all: string[][], db: ReturnType<typeof useStore>["db"]) {
   if (!all.length) return [];
   const head = all[0].map(h => String(h).toLowerCase().replace(/\*/g, "").trim());
@@ -127,12 +128,17 @@ function toRows(all: string[][], db: ReturnType<typeof useStore>["db"]) {
     for (const [k, i] of map) { const v = String(r[i] ?? "").trim(); rec[k] = LIST_KEYS.includes(k) ? splitList(v) : v; }
     const rawType = String(rec.type || "");
     o.type = (MEMBER_TYPES as readonly string[]).find(t => t.toLowerCase().startsWith((rawType.toLowerCase().split(" ")[0]) || "#")) as MemberType || "Ordinary Member";
-    o.domain = o.domain.toLowerCase().replace(/^@/, "").replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    o.domain = o.domain.toLowerCase().trim().replace(/^.*@/, "").replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    if (!o.domain && o.mainEmail.includes("@")) o.domain = o.mainEmail.toLowerCase().split("@")[1];
     o.mainEmail = o.mainEmail.toLowerCase();
     const dom = o.domain;
-    const exists = db.orgs.find(x => (dom && x.domain === dom) || x.name.toLowerCase() === o.name.toLowerCase());
+    const nn = (x: string) => x.toLowerCase().replace(/\(m\)|sdn\.?\s*bhd\.?|berhad|[^a-z0-9]/g, "");
+    const sameName = db.orgs.find(x => nn(x.name) === nn(o.name));
+    const sameDomain = dom ? db.orgs.find(x => x.domain === dom) : undefined;
+    const exists = sameName || (sameDomain && !o.mainEmail ? sameDomain : undefined);
+    const sharedWith = !sameName && sameDomain && o.mainEmail ? sameDomain.name : "";
     const problem = !o.name ? "Name missing" : !dom ? "Email domain missing" : !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(dom) ? "Invalid domain" : !o.mainName ? "Main account holder name missing" : !o.mainEmail ? "Main account holder email missing" : !o.mainEmail.endsWith("@" + dom) ? `Holder email not on @${dom}` : "";
-    return { o, status: problem || (exists ? "Fill blanks (exists)" : "New"), problem: !!problem };
+    return { o, status: problem || (exists ? "Fill blanks (exists)" : sharedWith ? `New · shares @${dom} with ${sharedWith}` : "New"), problem: !!problem };
   });
 }
 export function CompanyImport() {
@@ -359,7 +365,7 @@ export function SiteSettings({ toast }: { toast: Toast }) {
         <h2 className="h3">Home page figures</h2>
         <div className="form-grid">
           <Field label="PIKOM member companies" tip={TIP.statMembers} value={f.memberCompaniesStat} onChange={e => setF({ ...f, memberCompaniesStat: e.target.value })} />
-          <Field label="Companies on AI Xchange" tip={TIP.statCompanies} value={f.companiesStat} onChange={e => setF({ ...f, companiesStat: e.target.value })} hint={`Live count today: ${db.orgs.length}`} />
+          <p className="small muted" style={{ alignSelf: "end" }}>Companies on AI Xchange is counted automatically: {db.orgs.length} today.</p>
         </div>
       </div>
       <div className="card stack" style={{ gap: 12 }}>

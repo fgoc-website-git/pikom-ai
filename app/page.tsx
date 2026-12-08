@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useStore, today, canPostJob, PAYING, settingsOf, rfpStatus, promotedEvent } from "@/lib/store";
-import { companies } from "@/lib/directory";
+import { companies, catLabel } from "@/lib/directory";
 import { Avatar, fmtDate } from "@/components/ui";
 import { EventCard } from "@/components/EventCard";
 import { Carousel } from "@/components/Carousel";
@@ -46,7 +46,7 @@ export default function Home() {
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, background: "#1E3A5F", border: "1px solid #1E3A5F", borderRadius: 14, overflow: "hidden", maxWidth: 460, justifySelf: "end", width: "100%" }}>
-          {[[settingsOf(db).memberCompaniesStat, "PIKOM member companies"], [settingsOf(db).companiesStat, "Companies on AI Xchange"], [String(people), "Members signed in"], [String(db.rfps.filter(r => rfpStatus(r) === "Open").length + db.jobs.filter(j => !j.hidden).length), "Open opportunities"]].map(([n, l]) => (
+          {[[settingsOf(db).memberCompaniesStat, "PIKOM member companies"], [String(db.orgs.length), "Companies on AI Xchange"], [String(people), "Members signed in"], [String(db.rfps.filter(r => rfpStatus(r) === "Open").length + db.jobs.filter(j => !j.hidden).length), "Open opportunities"]].map(([n, l]) => (
             <div key={l} className="stack" style={{ gap: 2, background: "#0E2647", padding: "22px 22px" }}><span style={{ fontFamily: "Manrope, Inter, system-ui, sans-serif", fontSize: 30, fontWeight: 800 }}>{n}</span><span className="small" style={{ color: "#94A3B8" }}>{l}</span></div>))}
         </div>
       </div></section>
@@ -107,7 +107,7 @@ export default function Home() {
           <Link role="listitem" key={c.org.id} href={`/members/${c.slug}`} className="card stack mc-card" style={{ gap: 10, color: "var(--ink)" }}>
             <div className="row" style={{ flexWrap: "nowrap" }}><Avatar name={c.name} logo={c.logo} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><span style={{ fontWeight: 600 }}>{c.name}</span><span className="small" style={{ color: "var(--green)", fontWeight: 600 }}>Verified PIKOM member</span></span></div>
             <p className="small muted mc-about">{c.tagline}</p>
-            {c.category && <span className="badge" style={{ alignSelf: "flex-start", marginTop: "auto" }}>{c.category}</span>}
+            {c.categories.length > 0 && <span className="badge" style={{ alignSelf: "flex-start", marginTop: "auto" }} title={c.categories.join(", ")}>{catLabel(c.categories)}</span>}
           </Link>))}
       </Carousel>
     </>

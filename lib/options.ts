@@ -38,7 +38,7 @@ export const INTERESTS = [
   "Research & insights", "Events & networking", "Funding & grants", OTHER,
 ];
 
-export const MEMBER_TYPES = ["Ordinary Member", "Associate Member", "Overseas Member", "Individual Member"] as const;
+export const MEMBER_TYPES = ["Ordinary Member", "Associate Member", "Affiliate Member", "Overseas Member", "Individual Member"] as const;
 export type MemberType = typeof MEMBER_TYPES[number];
 
 export const SEAT_LIMIT = 5;
