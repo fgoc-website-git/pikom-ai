@@ -4,9 +4,8 @@
 export const TIP = {
   seats: "Each member company has a fixed number of seats (5 by default). Every person from the company uses one, whatever their role. Remove someone to free a seat.",
   companyAdmin: "Company admin: manages the company's seats and roles, edits the company profile, posts jobs and RFPs. Up to 2 per company, at least 1.",
-  contentAdmin: "Company content admin: keeps the company profile, jobs and RFPs up to date. Can't manage seats or roles. No limit within the seats.",
-  companyMember: "Company member: full member access (directory, contacts, apply, respond, members-only events) but can't post or edit the company profile.",
-  companyRoles: "Admin manages seats and roles. Content admin keeps the profile, jobs and RFPs up to date. Member has full access but doesn't post.",
+  companyMember: "Member: full member access (directory, contacts, apply, respond, members-only events) but can't post or edit the company profile.",
+  companyRoles: "Company admin (up to 2): manages seats, edits the profile, posts jobs and tenders. Member: full member access, doesn't post.",
   adminLimit: "A company can have up to 2 company admins. Change one of them to another role first.",
   domain: "The email domain PIKOM whitelists for this company, e.g. company.com.my. Anyone with an email on this domain can register until the seats are used — no approval step.",
   firstAdmin: "Main account holder: the person PIKOM names for the company. When they activate with this exact email they become company admin (or straight away if they already have an account). Everyone else on the domain joins as a company member.",
@@ -72,7 +71,7 @@ export const PAGE_HELP: Record<string, string[]> = {
   posts: ["Everything members have posted. Hide anything inappropriate; jobs close automatically after 30 days."],
   reports: ["Headline numbers for PIKOM: companies, seats, sign-ins, opportunities and events."],
   log: ["Every change made on the site, newest first.", "Recently removed items can be restored for 30 days."],
-  siteAdmins: ["Who can manage the site. Super admins manage everything; PIKOM admins manage PIKOM content.", "Company admins and content admins are set inside each company."],
+  siteAdmins: ["Who can manage the site. Super admins manage everything; PIKOM admins manage PIKOM content.", "Company admins are set inside each company."],
   settings: ["Values used across the site — home page figures, secretariat contact and company limits — so they don't need a code change."],
   company: ["Manage this company: people and seats, profile, posts, event sign-ups and membership details."],
 };

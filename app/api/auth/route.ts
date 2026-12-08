@@ -33,6 +33,7 @@ export async function POST(req: Request) {
         const email = str(b.email).trim().toLowerCase();
         const db0 = await load();
         const u = db0.users.find(x => x.email === email);
+        if (u?.pending) { await wait(300); return NextResponse.json({ result: { ok: false, code: "AX-112", msg: "This account isn't set up yet. Go to Create account, enter this email and choose your password." }, ...payload(db0, null) }); }
         if (!u || !(await verifyPassword(str(b.password), u.password))) { await wait(600); return NextResponse.json({ result: bad, ...payload(db0, null) }); }
         const org = u.orgId ? db0.orgs.find(o => o.id === u.orgId) : null;
         if (org?.status === "suspended") return NextResponse.json({ result: { ok: false, code: ERR.SUSPENDED, msg: `Access for ${org.name} is paused. Please contact the PIKOM secretariat.` }, ...payload(db0, null) });

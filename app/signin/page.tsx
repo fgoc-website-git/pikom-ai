@@ -24,7 +24,7 @@ export default function SignIn() {
         <h1 className="h2">Sign in to AI Xchange</h1>
         <Field label="Work email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
         <Field label="Password" type="password" autoComplete="current-password" required value={pw} onChange={e => setPw(e.target.value)} />
-        {err && <ErrorBox code={err.code} msg={err.msg} />}
+        {err && <ErrorBox code={err.code} msg={err.msg}>{err.code === "AX-112" && <Link className="btn sm primary" href="/register">Create account</Link>}</ErrorBox>}
         <button className="btn primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         <div className="row between small">
           <button type="button" className="link-btn" onClick={() => setForgot(true)}>Forgot password?</button>
@@ -38,7 +38,7 @@ export default function SignIn() {
           <li>Staff of a PIKOM member company whose email domain is whitelisted (up to 5 people per company)</li>
           <li>PIKOM individual members whose personal email is whitelisted</li>
           <li>Anyone with a free guest account (limited access)</li>
-          <li>PIKOM staff (super admins and content admins)</li>
+          <li>PIKOM staff (super admins and PIKOM admins)</li>
         </ul>
         <p className="small muted">Not a member yet? <Link href="/membership">See membership types</Link> — joining is done with PIKOM, not on this site.</p>
       </div>

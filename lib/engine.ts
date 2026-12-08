@@ -3,7 +3,8 @@
 import { SEAT_LIMIT, PUBLIC_EMAIL_DOMAINS, type MemberType } from "./options";
 import { MEMBERS, CATS } from "./data";
 
-/** main = Company admin (max 2 per company), editor = Company content admin, contentadmin = PIKOM admin. */
+/** Five access levels: Public (visitor/guest), Member (member/individual), Company admin (main, max 2 per company), PIKOM admin (contentadmin), Super admin.
+ *  "editor" is a retired role kept only so old data loads; normalize() converts it. */
 export type Role = "superadmin" | "contentadmin" | "main" | "editor" | "member" | "individual" | "guest";
 export const PAYING: Role[] = ["main", "editor", "member", "individual"];
 export const MAX_COMPANY_ADMINS = 2;
@@ -22,9 +23,9 @@ export const canManageContent = isStaff;
 export const canManageCompany = (u: User | null, orgId: string | null | undefined) => !!u && !!orgId && (isSuper(u) || (u.orgId === orgId && u.role === "main"));
 /** Can edit the company profile and its jobs/RFPs. */
 export const canEditCompany = (u: User | null, orgId: string | null | undefined) => !!u && !!orgId && (isSuper(u) || (u.orgId === orgId && (u.role === "main" || u.role === "editor")));
-/** Jobs are posted by companies only: company admins and company content admins. */
+/** Jobs are posted by companies only: company admins. */
 export const canPostJob = (u: User | null) => !!u && !!u.orgId && (u.role === "main" || u.role === "editor");
-/** RFPs: company admins/content admins, individual members, and super admins. */
+/** RFPs: company admins, individual members, and super admins. */
 export const canPostRfp = (u: User | null) => canPostJob(u) || (!!u && (u.role === "individual" || isSuper(u)));
 export const adminsOf = (db: DB, orgId: string) => db.users.filter(u => u.orgId === orgId && u.role === "main");
 
@@ -52,6 +53,8 @@ export interface User {
   showPhone?: boolean; showLinkedin?: boolean; notify?: Notify;
   /** Bumped by "sign out everywhere" / password change; old sessions stop working. */
   sv?: number;
+  /** Added or reset by an admin; the person sets their own password on the sign-up page. */
+  pending?: boolean;
 }
 export interface Job {
   id: string; title: string; orgId: string | null; company: string; category: string; type: string;
@@ -105,6 +108,15 @@ export interface DB {
 /** Fill in fields added after data was first saved. */
 export function normalize(d: DB): DB {
   const out: DB = { ...d, settings: { ...DEFAULT_SETTINGS, ...(d.settings || {}) }, trash: d.trash || [], migrations: d.migrations || [] };
+  // Dec 2026: access simplified to 5 levels. Company content admins become company admins (if a slot is free) or members.
+  if (!out.migrations!.includes("roles-2026-12")) {
+    const max = out.settings!.maxAdmins || 2;
+    out.users = out.users.map(u => u.role !== "editor" ? u : { ...u, role: (u.orgId && out.users.filter(x => x.orgId === u.orgId && x.role === "main").length < max) ? "main" : "member" });
+    // second pass guards the cap if several editors were in one company
+    const seen: Record<string, number> = {};
+    out.users = out.users.map(u => { if (u.role !== "main" || !u.orgId) return u; seen[u.orgId] = (seen[u.orgId] || 0) + 1; return seen[u.orgId] > max ? { ...u, role: "member" } : u; });
+    out.migrations = [...out.migrations!, "roles-2026-12"];
+  }
   // 16 Nov 2026: public AI tenders (from Tenders On Time) shared by PIKOM; IDs are fixed so this runs once.
   if (!out.migrations!.includes("tenders-2026-11")) {
     const have = new Set(out.rfps.map(r => r.id));
@@ -413,7 +425,7 @@ export function seed(): DB {
 }
 
 export type Result = { ok: true; msg?: string; undo?: string } | { ok: false; code: string; msg: string };
-export type Check = (Result & { kind?: "org" | "individual" | "guest"; org?: Org });
+export type Check = (Result & { kind?: "org" | "individual" | "guest"; org?: Org; claim?: { name: string; role: Role } });
 
 export function eventCounts(e: PEvent) {
   const confirmed = e.registrations.filter(r => r.status === "confirmed").length;
@@ -421,8 +433,8 @@ export function eventCounts(e: PEvent) {
   const left = e.capacity == null ? null : Math.max(0, e.capacity - confirmed);
   return { confirmed, waitlist, left };
 }
-export const roleLabel = (r: Role) => ({ superadmin: "Super admin", contentadmin: "PIKOM admin", main: "Company admin", editor: "Company content admin", member: "Company member", individual: "Individual member", guest: "Guest (free account)" }[r]);
-export const COMPANY_ROLES: Role[] = ["main", "editor", "member"];
+export const roleLabel = (r: Role) => ({ superadmin: "Super admin", contentadmin: "PIKOM admin", main: "Company admin", editor: "Company admin", member: "Member", individual: "Member · Individual", guest: "Free account" }[r]);
+export const COMPANY_ROLES: Role[] = ["main", "member"];
 export const newId = () => uid();
 export const stamp = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16).replace("T", " "); // Malaysia time
 export const seatsUsedIn = (db: DB, orgId: string) => db.users.filter(u => u.orgId === orgId).length;
@@ -431,6 +443,12 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export function checkEmail(db: DB, raw: string): Check {
   const email = raw.trim().toLowerCase();
   if (!EMAIL_RE.test(email)) return { ok: false, code: "AX-100", msg: "Enter a valid email address." };
+  const pend = db.users.find(u => u.email === email && u.pending);
+  if (pend) {
+    const po = pend.orgId ? db.orgs.find(o => o.id === pend.orgId) : undefined;
+    if (po?.status === "suspended") return { ok: false, code: ERR.SUSPENDED, msg: `Access for ${po.name} is paused (membership renewal pending). Please contact the PIKOM secretariat.` };
+    return { ok: true, kind: po ? "org" : "individual", org: po, claim: { name: pend.name === email ? "" : pend.name, role: pend.role } };
+  }
   if (db.users.some(u => u.email === email)) return { ok: false, code: ERR.ALREADY_REGISTERED, msg: "This email already has an AI Xchange account. Sign in instead, or reset your password." };
   if (db.individuals.some(i => i.email === email)) return { ok: true, kind: "individual" };
   const dom = domainOf(email);
@@ -457,6 +475,11 @@ export function registerUser(db: DB, d: { email: string; name: string; password:
   if (!d.consent) return { db, result: { ok: false, code: "AX-106", msg: "Please accept the privacy notice to continue." } };
   if (d.password.length < 8) return { db, result: { ok: false, code: "AX-107", msg: "Password must be at least 8 characters." } };
   if (!d.name.trim()) return { db, result: { ok: false, code: "AX-109", msg: "Please enter your name." } };
+  const pend = db.users.find(u => u.email === email && u.pending);
+  if (pend) {
+    const done: User = { ...pend, name: d.name.trim().slice(0, 120), password: d.password, jobTitle: (d.jobTitle || pend.jobTitle || "").slice(0, 120), pending: undefined, sv: (pend.sv || 0) + 1, lastSignIn: stamp() };
+    return { db: addLog({ ...db, users: db.users.map(u => u.id === pend.id ? done : u) }, done.name, `${done.name} set their password and activated their account`), result: { ok: true }, user: done };
+  }
   const org = chk.ok && chk.kind === "org" ? chk.org! : null;
   const role: Role = guestOk ? "guest" : org ? (org.mainEmail === email && adminsOf(db, org.id).length < settingsOf(db).maxAdmins ? "main" : "member") : "individual";
   const user: User = { id: uid(), email, name: d.name.trim().slice(0, 120), password: d.password, role, orgId: org?.id || null, jobTitle: (d.jobTitle || "").slice(0, 120), phone: "", linkedin: "", bio: "", interests: [], company: d.company?.slice(0, 120), createdOn: today(), lastSignIn: stamp() };
@@ -597,8 +620,8 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       if (db.users.some(u => u.email === e)) return no(ERR.ALREADY_REGISTERED, "This email is already registered.");
       if (seatsUsedIn(db, orgId) >= o.seatLimit) return no(ERR.SEATS_FULL, `All ${o.seatLimit} seats are used. Remove someone first.`);
       if (wanted === "main" && adminsOf(db, orgId).length >= settingsOf(db).maxAdmins) return no("AX-110", `A company can have up to ${settingsOf(db).maxAdmins} admins.`);
-      const user: User = { id: uid(), email: e, name: String(nm || "").trim() || e, password: "demo1234", role: wanted, orgId, jobTitle: "", phone: "", linkedin: "", bio: "", interests: [], createdOn: today() };
-      return ok({ ...db, users: [...db.users, user] }, `Added ${e} to ${o.name}`, `${e} added with the temporary password demo1234 — ask them to change it under My account → Password.`);
+      const user: User = { id: uid(), email: e, name: String(nm || "").trim() || e, password: "", pending: true, role: wanted, orgId, jobTitle: "", phone: "", linkedin: "", bio: "", interests: [], createdOn: today() };
+      return ok({ ...db, users: [...db.users, user] }, `Added ${e} to ${o.name}`, `${e} added. Ask them to go to Create account on AI Xchange and set their own password with this email.`);
     }
     case "addStaff": {
       if (!sup) return deny;
@@ -610,8 +633,8 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
         if (isStaff(existing) && !(level === "super" && !isSuper(existing))) return no(ERR.ALREADY_REGISTERED, "This person already has site admin access.");
         return ok({ ...db, users: db.users.map(u => u.id === existing.id ? (u.orgId || PAYING.includes(u.role) ? { ...u, staff: level } : { ...u, role: level === "super" ? "superadmin" : "contentadmin", staff: undefined }) : u) }, `Gave ${label} access to ${e}`, `${existing.name} is now a ${label}. They keep their existing account.`);
       }
-      const user: User = { id: uid(), email: e, name: String(args[1] || "").trim() || e, password: "demo1234", role: level === "super" ? "superadmin" : "contentadmin", orgId: null, jobTitle: level === "super" ? "Super admin" : "PIKOM admin", phone: "", linkedin: "", bio: "", interests: [], createdOn: today() };
-      return ok({ ...db, users: [...db.users, user] }, `Gave ${label} access to ${e}`, `${e} is now a ${label} (temporary password demo1234).`);
+      const user: User = { id: uid(), email: e, name: String(args[1] || "").trim() || e, password: "", pending: true, role: level === "super" ? "superadmin" : "contentadmin", orgId: null, jobTitle: level === "super" ? "Super admin" : "PIKOM admin", phone: "", linkedin: "", bio: "", interests: [], createdOn: today() };
+      return ok({ ...db, users: [...db.users, user] }, `Gave ${label} access to ${e}`, `${e} is now a ${label}. Ask them to go to Create account and set their own password with this email.`);
     }
     case "removeStaff": {
       if (!sup) return deny; const u = db.users.find(x => x.id === args[0]);
@@ -620,7 +643,7 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       return ok({ ...db, users: keepAccount ? db.users.map(x => x.id === u.id ? { ...x, staff: undefined } : x) : db.users.filter(x => x.id !== u.id) }, `Removed site admin access for ${u.email}`, keepAccount ? `${u.name} keeps their member account.` : undefined);
     }
     case "postJob": {
-      if (!canPostJob(me)) return no("AX-403", "Jobs are posted by company admins and company content admins.");
+      if (!canPostJob(me)) return no("AX-403", "Jobs are posted by company admins.");
       const j = args[0] || {}; const myOrg = me.orgId ? db.orgs.find(o => o.id === me.orgId) : null;
       if (!String(j.title || "").trim()) return no("AX-501", "Add a job title.");
       return ok({ ...db, jobs: [{ ...j, id: uid(), orgId: me.orgId, company: myOrg ? myOrg.name.replace(/ Sdn\. Bhd\.| \(M\)/g, "") : me.name, postedOn: today(), postedBy: me.email, hidden: false }, ...db.jobs] }, `${me.name} posted job “${j.title}”`);
@@ -636,7 +659,7 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       return ok({ ...db, jobs: db.jobs.map(j => j.id === args[0] ? { ...j, hidden: !j.hidden } : j) }, "Changed visibility of a job post");
     }
     case "postRfp": {
-      if (!canPostRfp(me)) return no("AX-403", "RFPs are posted by company admins, company content admins and individual members.");
+      if (!canPostRfp(me)) return no("AX-403", "Tenders are posted by company admins and individual members.");
       const r = args[0] || {}; const myOrg = me.orgId ? db.orgs.find(o => o.id === me.orgId) : null;
       if (!String(r.title || "").trim()) return no("AX-501", "Add a title.");
       const poster = myOrg ? myOrg.name.replace(" Sdn. Bhd.", "") : me.name;
@@ -774,7 +797,7 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
     }
     case "resetPassword": {
       if (!sup) return deny; const u = db.users.find(x => x.id === args[0]); if (!u) return no("AX-404", "Person not found.");
-      return ok({ ...db, users: db.users.map(x => x.id === u.id ? { ...x, password: "demo1234", sv: (x.sv || 0) + 1 } : x) }, `Reset password for ${u.email}`, `${u.name}'s password is now demo1234. Ask them to change it after signing in.`);
+      return ok({ ...db, users: db.users.map(x => x.id === u.id ? { ...x, password: "", pending: true, sv: (x.sv || 0) + 1 } : x) }, `Reset password for ${u.email}`, `${u.name}'s password was cleared. Ask them to go to Create account with ${u.email} and choose a new password.`);
     }
     case "setSpotlight": {
       if (!staff) return deny;

@@ -244,7 +244,7 @@ export function People() {
   const [q, setQ] = useState("");
   const [role, setRole] = useQueryParam("role", "all");
   const [sort, setSort] = useState("name");
-  const roles = ["main", "editor", "member", "individual", "guest"] as const;
+  const roles = ["main", "member", "individual", "guest"] as const;
   const list = db.users.filter(u => (role === "all" || u.role === role || (role === "staff" && (u.staff || u.role === "superadmin" || u.role === "contentadmin"))) && (u.name + " " + u.email + " " + orgNameOf(db, u)).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => sort === "recent" ? (b.lastSignIn || "").localeCompare(a.lastSignIn || "") : sort === "joined" ? b.createdOn.localeCompare(a.createdOn) : a.name.localeCompare(b.name));
   const pg = usePaged(list, 25);
@@ -262,7 +262,7 @@ export function People() {
             <td><b>{u.name}</b>{u.staff && <span className="badge dark" style={{ marginLeft: 6 }}>{u.staff === "super" ? "Super admin" : "PIKOM admin"}</span>}<div className="small muted">{u.jobTitle}</div><div className="small" style={{ wordBreak: "break-all" }}>{u.email}</div></td>
             <td>{u.orgId ? <Link href={`/admin/companies/${u.orgId}`}>{orgNameOf(db, u)}</Link> : orgNameOf(db, u)}</td>
             <td><span className={`badge ${u.role === "guest" ? "" : u.role === "main" ? "blue" : "green"}`}>{roleLabel(u.role)}</span></td>
-            <td className="small">{u.lastSignIn || "—"}</td>
+            <td className="small">{u.pending ? <span className="badge orange">Invited</span> : u.lastSignIn || "—"}</td>
             <td><Link className="btn sm" href={`/admin/people/${u.id}`}>Open</Link></td></tr>)}</tbody>
         </table></div>
         <Pager {...pg} />
@@ -295,14 +295,14 @@ export function PersonDetail({ id, toast }: { id: string; toast: Toast }) {
             <span className="row" style={{ gap: 6 }}><span className="badge blue">{roleLabel(u.role)}</span>{u.staff && <span className="badge dark">{u.staff === "super" ? "Super admin" : "PIKOM admin"}</span>}{org ? <Link className="badge" href={`/admin/companies/${org.id}`}>{org.name}</Link> : <span className="badge">{orgNameOf(db, u)}</span>}</span>
           </div>
         </div>
-        <div className="small muted stack" style={{ gap: 2, textAlign: "right" }}><span>Joined {fmtDate(u.createdOn)}</span><span>Last sign-in {u.lastSignIn || "—"}</span></div>
+        <div className="small muted stack" style={{ gap: 2, textAlign: "right" }}><span>Joined {fmtDate(u.createdOn)}</span><span>{u.pending ? <span className="badge orange">Invited · password not set</span> : <>Last sign-in {u.lastSignIn || "—"}</>}</span></div>
       </div>
       {err && <ErrorBox code={err.code} msg={err.msg} />}
       <div className="grid2">
         <div className="card stack" style={{ gap: 12 }}>
           <h3 className="h3">Access</h3>
           {org && <label className="field"><span className="lbl">Company role<Tip text={TIP.companyRoles} /></span>
-            <select className="select" value={u.role} onChange={e => r(setCompanyRole(u.id, e.target.value as User["role"]), "Role updated")}>{(["main", "editor", "member"] as const).map(x => <option key={x} value={x}>{roleLabel(x)}</option>)}</select></label>}
+            <select className="select" value={u.role} onChange={e => r(setCompanyRole(u.id, e.target.value as User["role"]), "Role updated")}>{(["main", "member"] as const).map(x => <option key={x} value={x}>{roleLabel(x)}</option>)}</select></label>}
           <div className="row" style={{ gap: 8 }}>
             {!u.staff && u.role !== "superadmin" && u.role !== "contentadmin" && <>
               <button className="btn sm" onClick={async () => { if (await ask(`Make ${u.name} a PIKOM admin?`, { danger: false, ok: "Give access", detail: TIP.pikomAdmin })) r(addStaff(u.email, u.name, "content"), "Access given"); }}>Make PIKOM admin</button>
@@ -311,7 +311,7 @@ export function PersonDetail({ id, toast }: { id: string; toast: Toast }) {
           </div>
           <h3 className="h3" style={{ marginTop: 6 }}>Account</h3>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn sm" onClick={async () => { if (await ask(`Reset ${u.name}'s password to demo1234?`, { danger: false, ok: "Reset password", detail: "They'll be signed out everywhere and should change it after signing in." })) r(resetPassword(u.id), "Password reset"); }}>Reset password</button>
+            <button className="btn sm" onClick={async () => { if (await ask(`Reset ${u.name}'s password?`, { danger: false, ok: "Reset password", detail: "Their password is cleared and they're signed out everywhere. They then go to Create account with their email and choose a new password." })) r(resetPassword(u.id), "Password reset"); }}>Reset password</button>
             {!self && <button className="btn sm danger" onClick={async () => { if (await ask(`Remove ${u.name} from AI Xchange?`, { detail: org ? `Their seat at ${org.name} is freed.` : undefined })) { removeUser(u.id); router.push("/admin/people"); } }}>Remove account</button>}
           </div>
         </div>
@@ -345,7 +345,7 @@ export function AdminRoles({ toast }: { toast: Toast }) {
           <label className="field"><span className="lbl">Access<Tip text={`${TIP.superAdmin} ${TIP.pikomAdmin}`} /></span><select className="select" value={f.level} onChange={e => setF({ ...f, level: e.target.value as "content" | "super" })}><option value="content">PIKOM admin</option><option value="super">Super admin</option></select></label></div>
         {err && <ErrorBox code={err.code} msg={err.msg} />}
         <div><button className="btn primary">Give access</button></div>
-        <p className="small muted">New accounts get the temporary password demo1234.</p>
+        <p className="small muted">New people set their own password: they go to Create account and use this email.</p>
       </form>
       </Collapse>
       <div className="table-wrap"><table>

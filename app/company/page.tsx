@@ -19,7 +19,7 @@ function Inner() {
     </div></div>
   );
   const admins = adminsOf(db, myOrg.id);
-  const tip = me!.role === "main" ? TIP.companyAdmin : me!.role === "editor" ? TIP.contentAdmin : TIP.companyMember;
+  const tip = me!.role === "main" ? TIP.companyAdmin : TIP.companyMember;
   return (
     <div className="wrap page-head stack" style={{ gap: 20 }}>
       <div className="card row between" style={{ gap: 16 }}>
@@ -34,7 +34,7 @@ function Inner() {
         </div>
         <div className="row"><SeatDots used={seatsUsed(myOrg.id)} limit={myOrg.seatLimit} /><Link className="btn sm" href={`/members/${slugify(myOrg.name)}`}>View public page</Link></div>
       </div>
-      {!canManageCompany(me, myOrg.id) && me!.role !== "editor" && <div className="alert info small">{PAGE_HELP.company[0]} Only company admins and content admins can make changes.</div>}
+      {!canManageCompany(me, myOrg.id) && <div className="alert info small">{PAGE_HELP.company[0]} Only company admins can make changes.</div>}
       <CompanyManager org={myOrg} toast={toast.show} />
       {toast.node}
     </div>

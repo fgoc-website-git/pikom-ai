@@ -12,9 +12,8 @@ type Err = { code: string; msg: string } | null;
 const SR = { position: "absolute" as const, width: 1, height: 1, overflow: "hidden" };
 
 export const ROLE_HELP: Record<string, string> = {
-  main: "Manages seats and roles, edits the company profile, posts jobs and RFPs.",
-  editor: "Keeps the company profile, jobs and RFPs up to date.",
-  member: "Full member access: directory, contacts, apply, respond, events.",
+  main: "Manages seats, edits the company profile, posts jobs and tenders.",
+  member: "Full member access: directory, contacts, apply, respond, events. Doesn't post.",
 };
 
 /* ---------------- People & seats ---------------- */
@@ -35,7 +34,7 @@ export function CompanyPeople({ org, toast }: { org: Org; toast: Toast }) {
           <SeatDots used={users.length} limit={org.seatLimit} />
         </div>
         <div className="stack small muted" style={{ gap: 4, maxWidth: 520 }}>
-          <span>Up to {org.seatLimit} people. {MAX_COMPANY_ADMINS} company admins at most <Tip text={TIP.companyAdmin} />; any number of content admins <Tip text={TIP.contentAdmin} /> within the seats.</span>
+          <span>Up to {org.seatLimit} people. {MAX_COMPANY_ADMINS} company admins at most <Tip text={TIP.companyAdmin} />; everyone else is a member.</span>
           {org.domain && <span>Anyone with an @{org.domain} email can join until the seats are used.</span>}
         </div>
       </div>
@@ -50,9 +49,9 @@ export function CompanyPeople({ org, toast }: { org: Org; toast: Toast }) {
                 <select className="select" value={u.role} onChange={e => { setErr(null); const r = setCompanyRole(u.id, e.target.value as Role); if (!r.ok) setErr(r); else toast(r.msg || "Role updated"); }}>
                   {COMPANY_ROLES.map(r => <option key={r} value={r} disabled={r === "main" && u.role !== "main" && admins >= MAX_COMPANY_ADMINS}>{roleLabel(r)}</option>)}
                 </select></label>
-                : <span className={`badge ${u.role === "main" ? "blue" : u.role === "editor" ? "green" : ""}`}>{roleLabel(u.role)}</span>}
+                : <span className={`badge ${u.role === "main" ? "blue" : ""}`}>{roleLabel(u.role)}</span>}
             </td>
-            <td className="small"><div>Joined {fmtDate(u.createdOn)}</div><div className="muted">Last sign-in {u.lastSignIn || "—"}</div></td>
+            <td className="small"><div>Joined {fmtDate(u.createdOn)}</div><div className="muted">{u.pending ? <span className="badge orange">Invited · password not set</span> : <>Last sign-in {u.lastSignIn || "—"}</>}</div></td>
             {manage && <td>{u.id !== me!.id && !(u.staff && !isSuper(me)) && <button className="btn sm danger" onClick={async () => { if (await ask(`Remove ${u.name}?`, { detail: "They lose access and the seat is freed." })) { setErr(null); removeUser(u.id); } }}>Remove</button>}</td>}
           </tr>))}
         </tbody>
@@ -66,7 +65,7 @@ export function CompanyPeople({ org, toast }: { org: Org; toast: Toast }) {
             <label className="field"><span className="lbl">Role<Tip text={TIP.companyRoles} /></span><select className="select" value={add.role} onChange={e => setAdd({ ...add, role: e.target.value as Role })}>{COMPANY_ROLES.map(r => <option key={r} value={r} disabled={r === "main" && admins >= MAX_COMPANY_ADMINS}>{roleLabel(r)}</option>)}</select><span className="hint">{ROLE_HELP[add.role]}</span></label>
           </div>
           <div><button className="btn primary" disabled={!org.domain}>Add colleague</button>{!org.domain && <span className="small muted" style={{ marginLeft: 10 }}>Set the email domain first.</span>}</div>
-          <p className="small muted">They get the temporary password <b>demo1234</b> and should change it after signing in.</p>
+          <p className="small muted">They then go to <b>Create account</b> with this email and choose their own password.</p>
         </form>
       ) : <div className="alert warn">All {org.seatLimit} seats are used. Remove someone to add a colleague. For more seats, contact PIKOM.</div>)}
       <div className="card stack" style={{ gap: 6 }}>
@@ -84,7 +83,7 @@ export function CompanyProfileForm({ org, toast }: { org: Org; toast: Toast }) {
   const canEdit = canEditCompany(me, org.id);
   if (!canEdit) return (
     <div className="card stack" style={{ gap: 14 }}>
-      <div className="alert info">Company admins and content admins edit this profile. This is how other members see it.</div>
+      <div className="alert info">Company admins edit this profile. This is how other members see it.</div>
       <dl className="kv">
         <dt>Company</dt><dd>{org.name}</dd><dt>Category</dt><dd>{p.category || "—"}</dd><dt>About</dt><dd>{p.about || "—"}</dd>
         <dt>Capabilities</dt><dd>{p.capabilities.join(", ") || "—"}</dd><dt>Industries served</dt><dd>{p.industries.join(", ") || "—"}</dd>

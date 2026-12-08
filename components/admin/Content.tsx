@@ -283,7 +283,7 @@ export function Reports() {
   const { db, seatsUsed } = useStore();
   const now = Date.now();
   const active30 = db.users.filter(u => u.lastSignIn && now - +new Date(u.lastSignIn.replace(" ", "T")) < 30 * 864e5).length;
-  const byRole = (["main", "editor", "member", "individual", "guest"] as const).map(r => [roleLabel(r), db.users.filter(u => u.role === r).length] as const);
+  const byRole = (["main", "member", "individual", "guest"] as const).map(r => [roleLabel(r), db.users.filter(u => u.role === r).length] as const);
   const kpis: [string, number, string][] = [
     ["Companies in directory", db.orgs.length, "/admin/companies"], ["Companies with domain set", db.orgs.filter(o => o.domain).length, "/admin/companies?filter=nodomain"],
     ["Companies with people signed up", db.orgs.filter(o => seatsUsed(o.id) > 0).length, "/admin/companies"], ["Seats used", db.orgs.reduce((n, o) => n + seatsUsed(o.id), 0), "/admin/people"],

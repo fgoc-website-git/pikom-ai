@@ -75,7 +75,7 @@ function Business() {
       <div className="row between">
         <p className="muted" style={{ maxWidth: 640 }}>AI tenders and RFPs from government and industry, shared by PIKOM and member companies. Open one to see the summary, key facts and how to respond.</p>
         {canPost ? <button className="btn primary" onClick={() => setPosting(!posting)}>{posting ? "Close" : "+ Share a tender / RFP"}</button>
-          : full && me?.orgId && <span className="small muted">Tenders and RFPs are shared by your company admin or content admin.</span>}
+          : full && me?.orgId && <span className="small muted">Tenders and RFPs are shared by your company admin.</span>}
       </div>
       {!full && <Locked what="tender references, values, summaries and contacts" />}
       {posting && (
@@ -186,7 +186,7 @@ function Jobs() {
         <div className="row between" style={{ marginBottom: 14 }}>
           <p className="muted">Roles at verified PIKOM member companies. Apply on the employer's LinkedIn post or by email.</p>
           {canPost ? <button className="btn accent" onClick={() => setPosting(!posting)}>{posting ? "Close" : "+ Post a job"}</button>
-            : full && me && <span className="small muted">{me.role === "individual" ? "Job openings are posted by member companies — you can apply to any of them." : me.orgId ? "Jobs are posted by your company admin or content admin." : ""}</span>}
+            : full && me && <span className="small muted">{me.role === "individual" ? "Job openings are posted by member companies — you can apply to any of them." : me.orgId ? "Jobs are posted by your company admin." : ""}</span>}
         </div>
         {!full && <Locked what="salaries, job descriptions and how to apply" />}
         {posting && canPost && (
@@ -224,7 +224,7 @@ function Jobs() {
         <div className="stack" style={{ flex: "999 1 560px", minWidth: 0, gap: 14 }}>
           <div className="chips" role="group" aria-label="Category">{["All", ...JOB_CATEGORIES].map(c => <button key={c} className={`chip${cat === c ? " on" : ""}`} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
           <span className="count">{shown.length} role{shown.length === 1 ? "" : "s"}</span>
-          {shown.length === 0 && <div className="empty">{db.jobs.filter(j => !j.hidden).length === 0 ? "No jobs posted yet. Company admins and content admins at PIKOM member companies can post AI roles here." : "No jobs match these filters."}</div>}
+          {shown.length === 0 && <div className="empty">{db.jobs.filter(j => !j.hidden).length === 0 ? "No jobs posted yet. Company admins at PIKOM member companies can post AI roles here." : "No jobs match these filters."}</div>}
           {shown.map(j => {
             const org = db.orgs.find(o => o.id === j.orgId);
             return (

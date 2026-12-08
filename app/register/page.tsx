@@ -3,7 +3,7 @@ import { PIKOM_JOIN_URL } from "@/lib/options";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useStore, ERR, type Org } from "@/lib/store";
+import { useStore, ERR, roleLabel, type Org, type Role } from "@/lib/store";
 import { ErrorBox, Field, SeatDots } from "@/components/ui";
 
 type Kind = "org" | "individual" | "guest";
@@ -13,7 +13,7 @@ export default function Register() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [step, setStep] = useState<1 | 2>(1);
-  const [found, setFound] = useState<{ kind: Kind; org?: Org } | null>(null);
+  const [found, setFound] = useState<{ kind: Kind; org?: Org; claim?: { name: string; role: Role } } | null>(null);
   const [err, setErr] = useState<{ code: string; msg: string } | null>(null);
   const [f, setF] = useState({ name: "", jobTitle: "", company: "", pw: "", pw2: "", consent: false });
   const [busy, setBusy] = useState(false);
@@ -32,7 +32,7 @@ export default function Register() {
           e.preventDefault(); setErr(null); setBusy(true);
           const r = await checkEmail(email); setBusy(false);
           if (!r.ok) return setErr(r);
-          setFound({ kind: r.kind as Kind, org: r.org }); if (r.org?.mainName) setF(x => x.name ? x : { ...x, name: r.org!.mainName! }); setStep(2);
+          setFound({ kind: r.kind as Kind, org: r.org, claim: r.claim }); if (r.claim?.name) setF(x => ({ ...x, name: r.claim!.name })); else if (r.org?.mainName) setF(x => x.name ? x : { ...x, name: r.org!.mainName! }); setStep(2);
         }}>
           <Field label="Email" type="email" required autoComplete="email" placeholder="name@yourcompany.com.my" value={email} onChange={e => setEmail(e.target.value)} />
           {err && (
@@ -58,7 +58,9 @@ export default function Register() {
           if (!r.ok) return setErr(r);
           router.push("/account?welcome=1");
         }}>
-          {found.kind === "org" && found.org ? (
+          {found.claim ? (
+            <div className="alert ok">Your account is ready{found.org ? <> at <b>{found.org.name}</b></> : null} as <b>{roleLabel(found.claim.role)}</b>. Choose your password below to finish.</div>
+          ) : found.kind === "org" && found.org ? (
             <div className="alert ok stack" style={{ gap: 8 }}>
               <span><b>{found.org.name}</b> is a {found.org.type} of PIKOM. You'll get <b>full access</b> and join your company's account.</span>
               <SeatDots used={seatsUsed(found.org.id)} limit={found.org.seatLimit} />
@@ -79,7 +81,7 @@ export default function Register() {
             <span>I agree to the <Link href="/privacy" target="_blank">privacy notice (PDPA 2010)</Link> and <Link href="/terms" target="_blank">terms of use</Link>.{found.kind !== "guest" && " My name, job title, email and phone are shown to other PIKOM members on my company's page."}</span>
           </label>
           {err && <ErrorBox code={err.code} msg={err.msg} />}
-          <div className="row"><button className="btn primary" disabled={busy}>{busy ? "Creating…" : "Create account"}</button><button type="button" className="btn" onClick={() => { setStep(1); setErr(null); }}>Back</button></div>
+          <div className="row"><button className="btn primary" disabled={busy}>{busy ? "Saving…" : found.claim ? "Activate my account" : "Create account"}</button><button type="button" className="btn" onClick={() => { setStep(1); setErr(null); }}>Back</button></div>
           
         </form>)}
 
