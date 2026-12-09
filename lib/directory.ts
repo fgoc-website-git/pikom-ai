@@ -11,7 +11,7 @@ export const catLabel = (cats: string[]) => cats.length ? cats[0] + (cats.length
 
 /** The member directory = every company the secretariat has whitelisted. */
 export function companies(db: DB): Company[] {
-  return db.orgs.map(o => ({
+  return db.orgs.filter(o => !o.unlisted).map(o => ({
     slug: slugify(o.name), name: shortName(o.name), org: o, category: o.profile.category, categories: splitCats(o.profile.category), tagline: o.profile.about || "Profile being completed.",
     capabilities: o.profile.capabilities, logo: o.profile.logo, people: db.users.filter(u => u.orgId === o.id).length,
   })).sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));

@@ -165,6 +165,7 @@ export function CompanySettings({ org, toast, onRemoved }: { org: Org; toast: To
   const [adminEmail, setAdminEmail] = useState(org.mainEmail);
   const [adminName, setAdminName] = useState(org.mainName || "");
   const [meta, setMeta] = useState({ name: org.name });
+  const [seats, setSeats] = useState(String(org.seatLimit));
   const [err, setErr] = useState<Err>(null);
   const n = orgUsers(org.id).length;
   const save = (r: { ok: boolean; code?: string; msg?: string }, okMsg: string) => { if (!r.ok) setErr(r as Err); else { setErr(null); toast(r.msg || okMsg); } };
@@ -183,6 +184,13 @@ export function CompanySettings({ org, toast, onRemoved }: { org: Org; toast: To
           <Field label="Work email" tip={TIP.firstAdmin} type="email" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder={`name@${org.domain || "company.com.my"}`} hint="The person PIKOM names. If they haven't registered, they become admin when they do." />
           <div><button className="btn primary">Save main account holder</button></div>
         </form>
+      </Collapse>
+      <Collapse title="Seats and directory" sub={`${n} / ${org.seatLimit} seats · ${org.unlisted ? "Hidden from member directory" : "Listed in member directory"}`}>
+        <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, { seatLimit: Number(seats) }), "Seats saved"); }}>
+          <Field label="Seats (people who can sign in)" type="number" min={Math.max(1, n)} max={50} value={seats} onChange={e => setSeats(e.target.value)} hint={`${n} in use. Default for new companies is set in Site settings.`} />
+          <div><button className="btn primary">Save seats</button></div>
+        </form>
+        <label className="row" style={{ gap: 8, flexWrap: "nowrap" }}><input type="checkbox" checked={!org.unlisted} onChange={e => save(updateOrg(org.id, { unlisted: !e.target.checked }), e.target.checked ? "Shown in member directory" : "Hidden from member directory")} /><span>Show in the member directory and home-page count <span className="small muted">(untick for PIKOM's own secretariat)</span></span></label>
       </Collapse>
       <Collapse title="Company name" sub={org.name}>
       <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, meta), "Company name saved"); }}>

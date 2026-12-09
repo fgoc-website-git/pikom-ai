@@ -45,7 +45,7 @@ export default function Home() {
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, background: "#1E3A5F", border: "1px solid #1E3A5F", borderRadius: 14, overflow: "hidden", maxWidth: 460, justifySelf: "end", width: "100%" }}>
-          {[[settingsOf(db).memberCompaniesStat, "PIKOM member companies"], [String(db.orgs.length), "Companies on AI Xchange"], [String(db.content.filter(c => c.published).length), "Research & insights"], [String(db.rfps.filter(r => rfpStatus(r) === "Open").length + db.jobs.filter(j => !j.hidden).length), "Open opportunities"]].map(([n, l]) => (
+          {[[settingsOf(db).memberCompaniesStat, "PIKOM member companies"], [String(db.orgs.filter(o => !o.unlisted).length), "Companies on AI Xchange"], [String(db.content.filter(c => c.published).length), "Research & insights"], [String(db.rfps.filter(r => rfpStatus(r) === "Open").length + db.jobs.filter(j => !j.hidden).length), "Open opportunities"]].map(([n, l]) => (
             <div key={l} className="stack" style={{ gap: 2, background: "#0E2647", padding: "22px 22px" }}><span style={{ fontFamily: "Manrope, Inter, system-ui, sans-serif", fontSize: 30, fontWeight: 800 }}>{n}</span><span className="small" style={{ color: "#94A3B8" }}>{l}</span></div>))}
         </div>
       </div></section>

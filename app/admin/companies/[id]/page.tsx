@@ -33,7 +33,7 @@ function Inner() {
             </span>
           </div>
         </div>
-        <div className="row"><SeatDots used={seatsUsed(org.id)} limit={org.seatLimit} /><Link className="btn sm" href={`/members/${slugify(org.name)}`}>View public page</Link></div>
+        <div className="row"><SeatDots used={seatsUsed(org.id)} limit={org.seatLimit} />{org.unlisted ? <span className="badge">Hidden from directory</span> : <Link className="btn sm" href={`/members/${slugify(org.name)}`}>View public page</Link>}</div>
       </div>
       <CompanyManager org={org} toast={toast.show} onRemoved={() => router.push("/admin/companies")} initial={org.domain ? "people" : "settings"} />
       {toast.node}

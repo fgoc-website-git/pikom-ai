@@ -32,7 +32,7 @@ function Inner() {
             <span className="row" style={{ gap: 6 }}><span className="badge blue">You: {roleLabel(me!.role)}</span><Tip text={tip} label="What can I do here?" /></span>
           </div>
         </div>
-        <div className="row"><SeatDots used={seatsUsed(myOrg.id)} limit={myOrg.seatLimit} /><Link className="btn sm" href={`/members/${slugify(myOrg.name)}`}>View public page</Link></div>
+        <div className="row"><SeatDots used={seatsUsed(myOrg.id)} limit={myOrg.seatLimit} />{!myOrg.unlisted && <Link className="btn sm" href={`/members/${slugify(myOrg.name)}`}>View public page</Link>}</div>
       </div>
       {!canManageCompany(me, myOrg.id) && <div className="alert info small">{PAGE_HELP.company[0]} Only company admins can make changes.</div>}
       <CompanyManager org={myOrg} toast={toast.show} />

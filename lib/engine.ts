@@ -35,7 +35,9 @@ export interface CompanyProfile {
 }
 export interface Org {
   id: string; domain: string; name: string; type: MemberType; pikomNo: string; mainEmail: string;
-  seatLimit: number; status: "active" | "suspended"; whitelistedOn: string; renewal: string; profile: CompanyProfile;
+  seatLimit: number; status: "active" | "suspended";
+  /** Not shown in the member directory or the home-page count (e.g. PIKOM's own secretariat). */
+  unlisted?: boolean; whitelistedOn: string; renewal: string; profile: CompanyProfile;
   /** Name of the main account holder (the person PIKOM names as company admin), for records and to pre-fill activation. */
   mainName?: string;
   /** Set when another member company already uses this email domain (e.g. two NTT DATA companies on nttdata.com).
@@ -499,7 +501,7 @@ function promote(e: PEvent): PEvent {
 const DENY: Result = { ok: false, code: "AX-403", msg: "You don't have permission to do that." };
 const SELF_FIELDS = ["name", "jobTitle", "phone", "linkedin", "bio", "interests", "company", "showPhone", "showLinkedin", "notify"] as const;
 const PROFILE_FIELDS = ["about", "website", "category", "capabilities", "industries", "state", "employees", "phone", "linkedin", "logo"] as const;
-const ORG_FIELDS = ["domain", "name", "type", "pikomNo", "mainEmail", "seatLimit", "status", "renewal"] as const;
+const ORG_FIELDS = ["domain", "name", "type", "pikomNo", "mainEmail", "seatLimit", "status", "renewal", "unlisted"] as const;
 const pick = <T extends object>(o: any, keys: readonly string[]): Partial<T> => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k))) as Partial<T>;
 
 export const ACTIONS = ["updateMe", "updateOrgProfile", "removeUser", "setMainHolder", "setCompanyRole", "addOrg", "updateOrg", "removeOrg", "addIndividual", "removeIndividual", "addUserAsAdmin", "addStaff", "removeStaff", "postJob", "deleteJob", "toggleJob", "postRfp", "updateRfp", "saveEvent", "deleteEvent", "registerEvent", "cancelEvent", "markAttended", "saveContent", "deleteContent", "saveAnnouncement", "deleteAnnouncement", "setSpotlight", "restore", "importOrgs", "updateSettings", "resetPassword"] as const;
@@ -585,6 +587,13 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
         if (db.orgs.some(o => o.domain === dom && o.id !== orgId)) return no("AX-303", "Another company already uses this domain.");
         p = { ...p, domain: dom };
       }
+      if (p.seatLimit !== undefined) {
+        const n = Number(p.seatLimit);
+        if (!Number.isInteger(n) || n < 1 || n > 50) return no("AX-120", "Seats must be a whole number from 1 to 50.");
+        if (n < seatsUsedIn(db, orgId)) return no("AX-121", `${seatsUsedIn(db, orgId)} people already use seats. Remove someone first, or choose at least ${seatsUsedIn(db, orgId)}.`);
+        p = { ...p, seatLimit: n };
+      }
+      if (p.unlisted !== undefined) p = { ...p, unlisted: !!p.unlisted || undefined };
       return ok({ ...db, orgs: db.orgs.map(o => o.id === orgId ? { ...o, ...p } : o) }, `Updated ${orgName(orgId)}: ${Object.keys(p).join(", ")}`);
     }
     case "removeOrg": {
@@ -632,6 +641,14 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       if (existing) {
         if (isStaff(existing) && !(level === "super" && !isSuper(existing))) return no(ERR.ALREADY_REGISTERED, "This person already has site admin access.");
         return ok({ ...db, users: db.users.map(u => u.id === existing.id ? (u.orgId || PAYING.includes(u.role) ? { ...u, staff: level } : { ...u, role: level === "super" ? "superadmin" : "contentadmin", staff: undefined }) : u) }, `Gave ${label} access to ${e}`, `${existing.name} is now a ${label}. They keep their existing account.`);
+      }
+      // If their email domain is a whitelisted company (e.g. pikom.org.my), they join that company and use one of its seats.
+      const home = db.orgs.find(o => o.domain && o.domain === domainOf(e) && o.status === "active");
+      if (home) {
+        if (seatsUsedIn(db, home.id) >= home.seatLimit) return no(ERR.SEATS_FULL, `All ${home.seatLimit} seats at ${home.name} are used. Add seats or remove someone first.`);
+        const nmh = String(args[1] || "").trim() || e;
+        const mu: User = { id: uid(), email: e, name: nmh, password: "", pending: true, role: "member", staff: level, orgId: home.id, jobTitle: "", phone: "", linkedin: "", bio: "", interests: [], createdOn: today() };
+        return ok({ ...db, users: [...db.users, mu] }, `Gave ${label} access to ${e}`, `${e} is now a ${label} at ${home.name}. Ask them to go to Create account and set their own password with this email.`);
       }
       const user: User = { id: uid(), email: e, name: String(args[1] || "").trim() || e, password: "", pending: true, role: level === "super" ? "superadmin" : "contentadmin", orgId: null, jobTitle: level === "super" ? "Super admin" : "PIKOM admin", phone: "", linkedin: "", bio: "", interests: [], createdOn: today() };
       return ok({ ...db, users: [...db.users, user] }, `Gave ${label} access to ${e}`, `${e} is now a ${label}. Ask them to go to Create account and set their own password with this email.`);
