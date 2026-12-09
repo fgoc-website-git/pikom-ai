@@ -2,13 +2,13 @@
 import { TIP } from "@/lib/help";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useStore, roleLabel } from "@/lib/store";
+import { useStore, roleLabel, isSuper, canEditCompany } from "@/lib/store";
 import { companies } from "@/lib/directory";
 import { Avatar, Locked, Tip } from "@/components/ui";
 
 export default function Profile() {
   const { slug } = useParams<{ slug: string }>();
-  const { db, full, ready } = useStore();
+  const { db, full, ready, me } = useStore();
   const c = companies(db).find(x => x.slug === slug);
   if (!ready) return <div className="wrap page-head muted">Loading…</div>;
   if (!c) return <div className="wrap page-head"><div className="empty">Member not found. <Link href="/members">Back to members</Link></div></div>;
@@ -26,6 +26,7 @@ export default function Profile() {
           <div className="row" style={{ gap: 6 }}><span className="badge green">Verified PIKOM member</span><span className="badge">{c.org.type}</span>{c.categories.map(k => <span key={k} className="badge">{k}</span>)}</div>
           {full ? <p style={{ fontSize: 16 }}>{c.tagline}</p> : null}
         </div>
+        {(isSuper(me) || canEditCompany(me, c.org.id)) && <Link className="btn primary" href={isSuper(me) ? `/admin/companies/${c.org.id}?tab=profile` : "/company"}>Edit company</Link>}
         {full && <div className="stack" style={{ gap: 8 }}>
           {p.website && <a className="btn" href={p.website} target="_blank" rel="noreferrer">Website ↗</a>}
           {p.linkedin && <a className="btn" href={p.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a>}

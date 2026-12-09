@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useStore, isSuper, adminsOf } from "@/lib/store";
 import { slugify } from "@/lib/directory";
 import { ErrorBox, SeatDots, Avatar, useToast, fmtDate } from "@/components/ui";
@@ -10,6 +10,7 @@ export default function ManageCompany() { return <Inner />; }
 
 function Inner() {
   const { id } = useParams<{ id: string }>();
+  const wantTab = useSearchParams().get("tab");
   const { db, me, seatsUsed } = useStore();
   const router = useRouter();
   const toast = useToast();
@@ -35,7 +36,7 @@ function Inner() {
         </div>
         <div className="row"><SeatDots used={seatsUsed(org.id)} limit={org.seatLimit} />{org.unlisted ? <span className="badge">Hidden from directory</span> : <Link className="btn sm" href={`/members/${slugify(org.name)}`}>View public page</Link>}</div>
       </div>
-      <CompanyManager org={org} toast={toast.show} onRemoved={() => router.push("/admin/companies")} initial={org.domain ? "people" : "settings"} />
+      <CompanyManager org={org} toast={toast.show} onRemoved={() => router.push("/admin/companies")} initial={wantTab === "profile" ? "profile" : org.domain || org.sharedDomain ? "people" : "settings"} />
       {toast.node}
     </div>
   );
