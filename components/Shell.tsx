@@ -79,8 +79,8 @@ export function Header() {
             {myOrg && <IconLink href="/company" icon="building" label="My company" active={path.startsWith("/company")} />}
             <AccountMenu />
           </> : <>
-            <IconLink href="/signin" icon="login" label="Sign in" active={path === "/signin"} />
-            <a className="btn sm accent" href={PIKOM_JOIN_URL} target="_blank" rel="noreferrer" title="Join PIKOM to get full access">Join PIKOM</a>
+            <a className="head-join" href={PIKOM_JOIN_URL} target="_blank" rel="noreferrer" title="Join PIKOM to get full access">Join PIKOM ↗</a>
+            <Link className="btn primary head-signin" href="/signin"><Icon name="login" size={18} />Sign in</Link>
           </>}
           <button className="icon-link menu-btn" aria-expanded={open} aria-controls="mainnav" aria-label="Menu" onClick={() => setOpen(!open)}><Icon name={open ? "close" : "menu"} /></button>
         </div>

@@ -501,3 +501,8 @@ select.listbar-sel { width: auto !important; min-width: 0; max-width: 230px; fle
 .listbar-actions { flex: none; }
 @media (max-width: 1100px) { .listbar-row { flex-wrap: wrap; } }
 @media (max-width: 640px) { select.listbar-sel { max-width: none; flex: 1 1 45%; } }
+/* Header (signed out): clear Sign in button, Join PIKOM as a quiet link */
+.head-signin { height: 40px; padding: 0 18px; gap: 8px; font-size: 15px; }
+.head-join { font-size: 13px; color: var(--muted); text-decoration: none; margin-right: 6px; white-space: nowrap; }
+.head-join:hover { color: var(--ink); text-decoration: underline; }
+@media (max-width: 640px) { .head-join { display: none; } .head-signin { height: 36px; padding: 0 12px; font-size: 14px; } }
