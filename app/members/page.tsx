@@ -19,17 +19,34 @@ export default function Members() {
   const counts = new Map<string, number>(); all.forEach(c => c.categories.forEach(k => counts.set(k, (counts.get(k) || 0) + 1)));
   const cats = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
   const types = [...new Set(all.map(c => c.org.type))].filter(t => t !== "CIO Member").sort();
+  const [letter, setLetter] = useState("");
+  const first = (n: string) => { const ch = n.trim().charAt(0).toUpperCase(); return /[A-Z]/.test(ch) ? ch : "#"; };
+  const letters = new Set(all.map(c => first(c.name)));
+  const ql = q.trim().toLowerCase();
+  // Name matches first: name starts with the search, then a word in the name starts with it, then anything else that mentions it.
+  const rank = (c: typeof all[number]) => {
+    if (!ql) return 0;
+    const n = c.name.toLowerCase();
+    if (n.startsWith(ql)) return 0;
+    if (n.split(/[^a-z0-9]+/).some(w => w.startsWith(ql))) return 1;
+    if (n.includes(ql)) return 2;
+    return (c.tagline + " " + c.capabilities.join(" ") + " " + c.category + " " + c.org.profile.industries.join(" ")).toLowerCase().includes(ql) ? 3 : 9;
+  };
   const list = all
     .filter(c => cat === "All" || c.categories.includes(cat))
     .filter(c => !type || c.org.type === type)
-    .filter(c => !q || (c.name + " " + c.tagline + " " + c.capabilities.join(" ") + " " + c.category + " " + c.org.profile.industries.join(" ")).toLowerCase().includes(q.toLowerCase()));
+    .filter(c => !letter || first(c.name) === letter)
+    .map(c => ({ c, r: rank(c) }))
+    .filter(x => x.r < 9)
+    .sort((a, b) => a.r - b.r || a.c.name.localeCompare(b.c.name, "en", { sensitivity: "base" }))
+    .map(x => x.c);
   return (
     <>
       <PageHero title="Members" lead="Every PIKOM member company on AI Xchange. Companies appear here as soon as the secretariat whitelists them." />
       <section className="wrap" style={{ paddingTop: 28 }}>
         {!full && <div style={{ marginBottom: 16 }}><Locked what="company details, people and contact information" /></div>}
         <div className="toolbar">
-          <label className="search"><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>Search members</span><SearchIcon /><input className="input" placeholder="Search company, category or capability" value={q} onChange={e => { setQ(e.target.value); setShown(PAGE); }} /></label>
+          <label className="search"><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>Search members</span><SearchIcon /><input className="input" placeholder="Start typing a company name…" value={q} onChange={e => { setQ(e.target.value); setShown(PAGE); }} /></label>
           <select className="select" aria-label="Category" value={cat} onChange={e => { setCat(e.target.value); setShown(PAGE); }}>
             <option value="All">All categories ({all.length})</option>
             {cats.map(c => <option key={c} value={c}>{c} ({counts.get(c)})</option>)}
@@ -39,7 +56,11 @@ export default function Members() {
             {types.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
-        <p className="count" style={{ marginBottom: 12 }}>{list.length} member compan{list.length === 1 ? "y" : "ies"}</p>
+        <div className="az" role="group" aria-label="Jump to letter">
+          <button type="button" className={!letter ? "on" : ""} onClick={() => { setLetter(""); setShown(PAGE); }}>All</button>
+          {"ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map(L => <button key={L} type="button" disabled={!letters.has(L)} className={letter === L ? "on" : ""} onClick={() => { setLetter(letter === L ? "" : L); setShown(PAGE); }}>{L}</button>)}
+        </div>
+        <p className="count" style={{ marginBottom: 12 }}>{list.length} member compan{list.length === 1 ? "y" : "ies"} · A–Z{letter ? ` · starting with ${letter}` : ""}</p>
         <div className="grid">
           {list.slice(0, shown).map(c => (
             <Link key={c.org.id} href={`/members/${c.slug}`} className="card stack" style={{ gap: 10, color: "var(--ink)" }}>
