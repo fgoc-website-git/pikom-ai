@@ -52,8 +52,9 @@ export function Companies({ toast }: { toast: Toast }) {
   useEffect(() => { if (add) setAdding(true); }, [add]);
   const t = today();
   const tests: Record<string, (o: typeof db.orgs[0]) => boolean> = {
-    all: () => true, nodomain: o => !o.domain && !o.sharedDomain, nomain: o => !!(o.domain || o.sharedDomain) && !adminsOf(db, o.id).length && !o.mainEmail,
-    waiting: o => !adminsOf(db, o.id).length && !!o.mainEmail,
+    all: () => true, nodomain: o => !o.domain && !o.sharedDomain, nomain: o => o.type !== "CIO Member" && !!(o.domain || o.sharedDomain) && !adminsOf(db, o.id).length && !o.mainEmail,
+    cio: o => o.type === "CIO Member",
+    waiting: o => !adminsOf(db, o.id).length && (!!o.mainEmail || (o.type === "CIO Member" && !!(o.domain || o.sharedDomain))),
     full: o => seatsUsed(o.id) >= o.seatLimit, paused: o => o.status === "suspended",
   };
   const list = useMemo(() => db.orgs
@@ -68,7 +69,7 @@ export function Companies({ toast }: { toast: Toast }) {
     <div className="stack" style={{ gap: 16 }}>
       <ListBar q={q} setQ={setQ} placeholder="Search companies…" count={list.length} noun="company"
         sorts={[["name", "Name A–Z"], ["newest", "Newest first"], ["seats", "Most seats used"]]} sort={sort} setSort={setSort}
-        filters={[["all", "All", n("all")], ["nodomain", "Domain needed", n("nodomain")], ["nomain", "No admin named", n("nomain")], ["waiting", "Waiting to activate", n("waiting")], ["full", "Seats full", n("full")], ["paused", "Paused", n("paused")]]} filter={filter} setFilter={setFilter}>
+        filters={[["all", "All", n("all")], ["nodomain", "Domain needed", n("nodomain")], ["nomain", "No admin named", n("nomain")], ["waiting", "Waiting to activate", n("waiting")], ["cio", "CIO members", n("cio")], ["full", "Seats full", n("full")], ["paused", "Paused", n("paused")]]} filter={filter} setFilter={setFilter}>
         <Menu label="More">
           <Link href="/admin/companies/import">Import from Excel</Link>
           <button type="button" onClick={() => downloadCsv("ai-xchange-companies.csv", [["Name", "Domain", "Type", "Main account holder", "Seats used", "Seat limit", "Admins", "Status"], ...list.map(o => [o.name, o.domain, o.type, [o.mainName, o.mainEmail].filter(Boolean).join(" · "), seatsUsed(o.id), o.seatLimit, adminsOf(db, o.id).map(a => a.email).join("; ") || o.mainEmail, o.status])])}>Export to Excel (CSV)</button>
@@ -86,7 +87,7 @@ export function Companies({ toast }: { toast: Toast }) {
                 <td style={{ minWidth: 220 }}><b>{o.name}</b>{o.status !== "active" && <> <span className="badge red">Paused</span></>}<div className="small muted nw">{o.type.replace(" Member", "")} · added {fmtDate(o.whitelistedOn)}</div></td>
                 <td className="nw">{o.domain ? `@${o.domain}` : o.sharedDomain ? <span className="small">@{o.sharedDomain} <span className="badge">shared</span></span> : <span className="badge red">Domain needed</span>}</td>
                 <td className="nw">{seatsUsed(o.id)} / {o.seatLimit}</td>
-                <td style={{ maxWidth: 260 }}>{admins.length ? admins.map(a => <div key={a.id}>{a.name}</div>) : o.mainEmail ? <div className="stack" style={{ gap: 3 }}><span>{o.mainName || o.mainEmail}</span>{o.mainName && <span className="small muted ellipsis" title={o.mainEmail}>{o.mainEmail}</span>}<span className="badge orange" style={{ alignSelf: "flex-start" }}>Waiting to activate</span></div> : <span className="badge">Not set</span>}</td>
+                <td style={{ maxWidth: 260 }}>{admins.length ? admins.map(a => <div key={a.id}>{a.name}</div>) : (o.mainEmail || o.mainName) ? <div className="stack" style={{ gap: 3 }}><span>{o.mainName || o.mainEmail}</span>{o.mainName && o.mainEmail && <span className="small muted ellipsis" title={o.mainEmail}>{o.mainEmail}</span>}<span className="badge orange" style={{ alignSelf: "flex-start" }}>Waiting to activate</span></div> : <span className="badge">Not set</span>}</td>
                 <td className="nw" style={{ width: 1, textAlign: "right" }}><Link className="btn sm" href={`/admin/companies/${o.id}`}>Manage</Link></td>
               </tr>);
           })}</tbody>

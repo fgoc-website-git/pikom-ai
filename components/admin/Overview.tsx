@@ -9,7 +9,7 @@ export function todoCounts(db: DB, sup: boolean) {
   const t = today();
   const noDomain = sup ? db.orgs.filter(o => !o.domain && !o.sharedDomain).length : 0;
   // No admin and nobody named yet = needs action. Named but not signed up yet = just waiting.
-  const noAdmin = sup ? db.orgs.filter(o => (o.domain || o.sharedDomain) && !adminsOf(db, o.id).length && !o.mainEmail).length : 0;
+  const noAdmin = sup ? db.orgs.filter(o => o.type !== "CIO Member" && (o.domain || o.sharedDomain) && !adminsOf(db, o.id).length && !o.mainEmail).length : 0;
   const waiting = sup ? db.orgs.filter(o => !adminsOf(db, o.id).length && !!o.mainEmail).length : 0;
   const full = sup ? db.orgs.filter(o => seatsUsedIn(db, o.id) >= o.seatLimit).length : 0;
   const renewals = sup ? db.orgs.filter(o => o.renewal && o.renewal >= t && o.renewal <= plus(90)).length : 0;

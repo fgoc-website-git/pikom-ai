@@ -18,7 +18,7 @@ export default function Members() {
   // Category chips come from the members' own PIKOM categories, most common first.
   const counts = new Map<string, number>(); all.forEach(c => c.categories.forEach(k => counts.set(k, (counts.get(k) || 0) + 1)));
   const cats = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
-  const types = [...new Set(all.map(c => c.org.type))].sort();
+  const types = [...new Set(all.map(c => c.org.type))].filter(t => t !== "CIO Member").sort();
   const list = all
     .filter(c => cat === "All" || c.categories.includes(cat))
     .filter(c => !type || c.org.type === type)

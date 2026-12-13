@@ -38,7 +38,9 @@ export const INTERESTS = [
   "Research & insights", "Events & networking", "Funding & grants", OTHER,
 ];
 
-export const MEMBER_TYPES = ["Ordinary Member", "Associate Member", "Affiliate Member", "Overseas Member", "Individual Member"] as const;
+export const MEMBER_TYPES = ["Ordinary Member", "Associate Member", "Affiliate Member", "Overseas Member", "Individual Member", "CIO Member"] as const;
+/** CIO Members (PIKOM CIO Chapter): non-paying, 1 seat, not shown in the member directory. */
+export const CIO_TYPE = "CIO Member";
 export type MemberType = typeof MEMBER_TYPES[number];
 
 export const SEAT_LIMIT = 5;

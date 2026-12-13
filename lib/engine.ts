@@ -483,7 +483,7 @@ export function registerUser(db: DB, d: { email: string; name: string; password:
     return { db: addLog({ ...db, users: db.users.map(u => u.id === pend.id ? done : u) }, done.name, `${done.name} set their password and activated their account`), result: { ok: true }, user: done };
   }
   const org = chk.ok && chk.kind === "org" ? chk.org! : null;
-  const role: Role = guestOk ? "guest" : org ? (org.mainEmail === email && adminsOf(db, org.id).length < settingsOf(db).maxAdmins ? "main" : "member") : "individual";
+  const role: Role = guestOk ? "guest" : org ? (((org.mainEmail === email) || (org.type === "CIO Member" && !adminsOf(db, org.id).length)) && adminsOf(db, org.id).length < settingsOf(db).maxAdmins ? "main" : "member") : "individual";
   const user: User = { id: uid(), email, name: d.name.trim().slice(0, 120), password: d.password, role, orgId: org?.id || null, jobTitle: (d.jobTitle || "").slice(0, 120), phone: "", linkedin: "", bio: "", interests: [], company: d.company?.slice(0, 120), createdOn: today(), lastSignIn: stamp() };
   const what = `${user.name} registered as ${role === "guest" ? "a guest" : org ? `${role === "main" ? "company admin" : "member"} of ${org.domain} (${seatsUsedIn(db, org.id) + 1}/${org.seatLimit})` : "an Individual Member"}`;
   return { db: addLog({ ...db, users: [...db.users, user] }, user.name, what), result: { ok: true }, user };
@@ -574,7 +574,7 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       if (db.orgs.some(o => o.domain === dom)) return no("AX-303", "This domain is already whitelisted.");
       const main = String(mainEmail || "").trim().toLowerCase();
       if (main && domainOf(main) !== dom) return no("AX-304", `The main account holder's email must end in @${dom}.`);
-      const o: Org = { id: uid(), domain: dom, name: String(nm || dom).trim(), type, pikomNo: pikomNo || "", mainEmail: main, mainName: String(mainName || "").trim().slice(0, 120) || undefined, seatLimit: settingsOf(db).defaultSeatLimit, status: "active", whitelistedOn: today(), renewal: renewal || "", profile: { ...emptyProfile(), category: category || "", about: about || "" } };
+      const o: Org = { id: uid(), domain: dom, name: String(nm || dom).trim(), type, pikomNo: pikomNo || "", mainEmail: main, mainName: String(mainName || "").trim().slice(0, 120) || undefined, seatLimit: type === "CIO Member" ? 1 : settingsOf(db).defaultSeatLimit, ...(type === "CIO Member" ? { unlisted: true } : {}), status: "active", whitelistedOn: today(), renewal: renewal || "", profile: { ...emptyProfile(), category: category || "", about: about || "" } };
       return ok({ ...db, orgs: [o, ...db.orgs] }, `Whitelisted ${dom} for ${o.name} — added to the member directory`, `${o.name} is now in the member directory. Anyone with an @${dom} email can register (up to ${settingsOf(db).defaultSeatLimit} people).`);
     }
     case "updateOrg": {
@@ -799,7 +799,7 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
           d = { ...d, orgs: d.orgs.map(o => o.id !== target.id ? o : { ...o, domain: o.domain || dom, mainEmail: o.mainEmail || main, mainName: o.mainName || (o.mainEmail && o.mainEmail !== main ? undefined : str(r.mainName, 120) || undefined), pikomNo: r.pikomNo || o.pikomNo, renewal: r.renewal || o.renewal, type: r.type || o.type, profile: prof(r, o.profile) }) };
           updated++;
         } else {
-          const o: Org = { id: uid() || rand(), domain: shared ? "" : dom, ...(shared ? { sharedDomain: dom } : {}), name, type: r.type || "Ordinary Member", pikomNo: r.pikomNo || "", mainEmail: main, mainName: str(r.mainName, 120) || undefined, seatLimit: settingsOf(d).defaultSeatLimit, status: "active", whitelistedOn: today(), renewal: r.renewal || "", profile: prof(r) };
+          const o: Org = { id: uid() || rand(), domain: shared ? "" : dom, ...(shared ? { sharedDomain: dom } : {}), name, type: r.type || "Ordinary Member", pikomNo: r.pikomNo || "", mainEmail: main, mainName: str(r.mainName, 120) || undefined, seatLimit: r.type === "CIO Member" ? 1 : settingsOf(d).defaultSeatLimit, ...(r.type === "CIO Member" ? { unlisted: true } : {}), status: "active", whitelistedOn: today(), renewal: r.renewal || "", profile: prof(r) };
           d = { ...d, orgs: [...d.orgs, o] }; added++;
         }
       }
