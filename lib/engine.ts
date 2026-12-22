@@ -548,6 +548,14 @@ export function act(db: DB, me: User | null, name: ActionName, args: any[], ids:
       const email = String(raw || "").trim().toLowerCase(); const o = db.orgs.find(x => x.id === orgId);
       const mainName = rawName === undefined ? o?.mainName : String(rawName || "").trim().slice(0, 120);
       if (!o) return no("AX-404", "Company not found.");
+      // CIO Members: the one seat is locked to this exact email (any domain, Gmail included); nobody else from the domain can join.
+      if (o.type === "CIO Member" && email) {
+        if (!EMAIL_RE.test(email)) return no("AX-305", "Enter a valid email address.");
+        const taken = db.orgs.find(x => x.id !== orgId && x.sharedDomain && x.mainEmail === email);
+        if (taken) return no(ERR.ALREADY_REGISTERED, `${email} is already the holder for ${taken.name}.`);
+        return ok({ ...db, orgs: db.orgs.map(x => x.id === orgId ? { ...x, domain: "", sharedDomain: domainOf(email), mainEmail: email, mainName } : x) },
+          `CIO seat for ${o.name} locked to ${email}`, `Only ${email} can join ${o.name}. They become its admin when they sign up.`);
+      }
       const od = o.domain || o.sharedDomain;
       if (email && od && domainOf(email) !== od) return no("AX-304", `The admin's email must end in @${od}.`);
       const u = db.users.find(x => x.email === email && x.orgId === orgId);

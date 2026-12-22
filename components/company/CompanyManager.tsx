@@ -172,7 +172,7 @@ export function CompanySettings({ org, toast, onRemoved }: { org: Org; toast: To
   return (
     <div className="stack" style={{ gap: 16 }}>
       {err && <ErrorBox code={err.code} msg={err.msg} />}
-      <Collapse title="Email domain" sub={org.domain ? `@${org.domain}` : org.sharedDomain ? `Shares @${org.sharedDomain} — main account holder matched by email` : "Not set yet"} open={!org.domain && !org.sharedDomain}>
+      <Collapse title="Email domain" sub={org.domain ? `@${org.domain}` : org.sharedDomain && org.type === "CIO Member" ? `CIO seat locked to ${org.mainEmail} — set it under Main account holder` : org.sharedDomain ? `Shares @${org.sharedDomain} — main account holder matched by email` : "Not set yet"} open={!org.domain && !org.sharedDomain}>
         <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, { domain: dom }), "Domain saved"); }}>
           <Field label="Company email domain" tip={TIP.domain} value={dom} onChange={e => setDom(e.target.value)} placeholder="company.com.my" hint={org.domain ? "Changing this does not move existing accounts." : "Needed before anyone from this company can register."} />
           <div><button className="btn primary">Save domain</button></div>

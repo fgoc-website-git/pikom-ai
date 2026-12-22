@@ -85,7 +85,7 @@ export function Companies({ toast }: { toast: Toast }) {
             return (
               <tr key={o.id} className="row-link" onClick={e => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/admin/companies/${o.id}`); }}>
                 <td style={{ minWidth: 220 }}><b>{o.name}</b>{o.status !== "active" && <> <span className="badge red">Paused</span></>}<div className="small muted nw">{o.type.replace(" Member", "")} · added {fmtDate(o.whitelistedOn)}</div></td>
-                <td className="nw">{o.domain ? `@${o.domain}` : o.sharedDomain ? <span className="small">@{o.sharedDomain} <span className="badge">shared</span></span> : <span className="badge red">Domain needed</span>}</td>
+                <td className="nw">{o.domain ? `@${o.domain}` : o.sharedDomain ? (o.type === "CIO Member" ? <span className="small">Exact email only</span> : <span className="small">@{o.sharedDomain} <span className="badge">shared</span></span>) : <span className="badge red">Domain needed</span>}</td>
                 <td className="nw">{seatsUsed(o.id)} / {o.seatLimit}</td>
                 <td style={{ maxWidth: 260 }}>{admins.length ? admins.map(a => <div key={a.id}>{a.name}</div>) : (o.mainEmail || o.mainName) ? <div className="stack" style={{ gap: 3 }}><span>{o.mainName || o.mainEmail}</span>{o.mainName && o.mainEmail && <span className="small muted ellipsis" title={o.mainEmail}>{o.mainEmail}</span>}<span className="badge orange" style={{ alignSelf: "flex-start" }}>Waiting to activate</span></div> : <span className="badge">Not set</span>}</td>
                 <td className="nw" style={{ width: 1, textAlign: "right" }}><Link className="btn sm" href={`/admin/companies/${o.id}`}>Manage</Link></td>
