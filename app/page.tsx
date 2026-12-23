@@ -13,7 +13,7 @@ import { AboutBlocks } from "@/components/About";
 import { FeaturedEvent } from "@/components/EventPromo";
 
 export default function Home() {
-  const { db, me, full } = useStore();
+  const { db, me, full, ready } = useStore();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [where, setWhere] = useState("members");
@@ -92,7 +92,7 @@ export default function Home() {
       </section>
 
       <Carousel title="Insights & policy" sub="Policy updates, PIKOM research and white papers, and industry news." moreHref="/insights" moreLabel="All insights" label="insights">
-        {featured.map(c => (
+        {!ready ? Array.from({ length: 4 }, (_, i) => <div key={`sk${i}`} className="card sk-card mc-card" aria-hidden="true"><div className="sk sk-img" /><div className="sk sk-line w60" /><div className="sk sk-line" /><div className="sk sk-line w80" /></div>) : featured.map(c => (
           <Link role="listitem" key={c.id} href={c.slides?.length ? `/insights/${c.id}` : c.fileUrl || `/insights?tab=${c.kind}`} target={c.fileUrl && !c.slides?.length ? "_blank" : undefined} rel={c.fileUrl ? "noreferrer" : undefined} className="card stack mc-card" style={{ gap: 8, color: "var(--ink)" }}>
             {c.image && <span className="mc-cover"><img src={c.image} alt="" /></span>}
             <span className="small muted" style={{ fontWeight: 600 }}>{c.kind === "policy" ? "Policy & governance" : c.kind === "research" ? "Research / White Papers" : "News"} · {pubDate(c)}</span>
@@ -103,7 +103,7 @@ export default function Home() {
       </Carousel>
 
       <Carousel title="Our members" sub="Verified PIKOM member companies on AI Xchange." moreHref="/members" moreLabel="All members" label="member companies">
-        {carousel.map(c => (
+        {!ready ? Array.from({ length: 4 }, (_, i) => <div key={`sk${i}`} className="card sk-card mc-card" aria-hidden="true"><div className="sk sk-img" /><div className="sk sk-line w60" /><div className="sk sk-line" /><div className="sk sk-line w80" /></div>) : carousel.map(c => (
           <Link role="listitem" key={c.org.id} href={`/members/${c.slug}`} className="card stack mc-card" style={{ gap: 10, color: "var(--ink)" }}>
             <div className="mc-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} loading="lazy" /> : <Avatar name={c.name} lg />}</div><div className="stack" style={{ gap: 2 }}><span style={{ fontWeight: 600, lineHeight: 1.3 }}>{c.name}</span><span className="verified">✓ Verified member</span></div>
             <p className="small muted mc-about">{c.tagline}</p>

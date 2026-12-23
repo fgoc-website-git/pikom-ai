@@ -156,7 +156,13 @@ export function Menu({ label = "More", children }: { label?: string; children: R
     document.addEventListener("click", close); return () => document.removeEventListener("click", close);
   }, []);
   return (
-    <details className="menu" ref={ref}>
+    <details className="menu" ref={ref} onToggle={e => {
+      // Origin-aware: open towards the side with room, and grow out of the button's corner.
+      const d = e.currentTarget; if (!d.open) return;
+      const r = d.getBoundingClientRect();
+      d.dataset.align = r.left + 220 > window.innerWidth - 8 || r.right > window.innerWidth / 2 ? "right" : "left";
+      d.dataset.up = window.innerHeight - r.bottom < 220 && r.top > 240 ? "1" : "";
+    }}>
       <summary className="btn">{label} <span aria-hidden="true" className="menu-caret">▾</span></summary>
       <div className="menu-list" onClick={() => { if (ref.current) ref.current.open = false; }}>{children}</div>
     </details>
@@ -247,7 +253,7 @@ export function useToast() {
 /** Wraps pages that need a signed-in account (any role). `staff` = content admin or super admin. */
 export function MembersOnly({ children, staff }: { children: React.ReactNode; staff?: boolean }) {
   const { me, ready } = useStore();
-  if (!ready) return <div className="wrap page-head muted">Loading…</div>;
+  if (!ready) return <SkeletonPage />;
   if (!me) return (
     <div className="wrap page-head"><div className="card stack" style={{ maxWidth: 560 }}>
       <h1 className="h2">Please sign in</h1>
@@ -275,4 +281,12 @@ export function Reveal({ children }: { children: React.ReactNode }) {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => { ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); ref.current?.querySelector<HTMLElement>("input,select,textarea,button")?.focus({ preventScroll: true }); }, []);
   return <div ref={ref} className="reveal">{children}</div>;
+}
+
+/** Skeleton handoff: grey placeholders in the shape of the page while data loads; the real content then fades in over them. */
+export function SkeletonCards({ n = 6, cls = "grid" }: { n?: number; cls?: string }) {
+  return <div className={cls} aria-hidden="true">{Array.from({ length: n }, (_, i) => <div key={i} className="card sk-card"><div className="sk sk-img" /><div className="sk sk-line w60" /><div className="sk sk-line w40" /><div className="sk sk-line" /><div className="sk sk-line w80" /></div>)}</div>;
+}
+export function SkeletonPage() {
+  return <div className="wrap page-head" role="status" aria-label="Loading"><div className="sk sk-title" /><div className="sk sk-line w60" style={{ marginBottom: 24 }} /><SkeletonCards n={6} /></div>;
 }

@@ -513,3 +513,59 @@ select.listbar-sel { width: auto !important; min-width: 0; max-width: 230px; fle
 .az button.on { background: #0E2647; border-color: #0E2647; color: #fff; }
 .az button:disabled { opacity: .35; cursor: default; }
 @media (max-width: 640px) { .az button { min-width: 26px; height: 28px; padding: 0 6px; font-size: 12px; } }
+/* Carousel depth: centre card in focus, side cards shrink, fade and blur (--d = distance from centre, set by Carousel) */
+.mc-track.depth { position: relative; grid-auto-columns: minmax(260px, 30%); padding-block: 14px 18px; }
+.mc-track.depth > * { --d: 0; scroll-snap-align: center; transform: scale(calc(1 - min(var(--d), 1.5) * .12)); filter: blur(calc(min(var(--d), 1.5) * 2.2px)); opacity: calc(1 - min(var(--d), 1.5) * .35); transition: transform .35s ease, filter .35s ease, opacity .35s ease; will-change: transform; }
+.mc-track.depth > *:hover { filter: blur(0); opacity: 1; }
+@media (max-width: 900px) { .mc-track.depth { grid-auto-columns: minmax(240px, 46%); } }
+@media (max-width: 560px) { .mc-track.depth { grid-auto-columns: 78%; } }
+@media (prefers-reduced-motion: reduce) { .mc-track.depth > * { transition: none; } }
+/* Origin-aware menus: each menu grows out of the corner of the button that opened it */
+@keyframes menu-pop { from { opacity: 0; transform: scale(.92) translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes menu-pop-up { from { opacity: 0; transform: scale(.92) translateY(4px); } to { opacity: 1; transform: none; } }
+.menu[open] > .menu-list { transform-origin: top right; animation: menu-pop .18s cubic-bezier(.2,.8,.2,1); }
+.menu[data-align="left"] > .menu-list { right: auto; left: 0; transform-origin: top left; }
+.menu[data-up="1"] > .menu-list { top: auto; bottom: calc(100% + 6px); transform-origin: bottom right; animation-name: menu-pop-up; }
+.menu[data-up="1"][data-align="left"] > .menu-list { transform-origin: bottom left; }
+.acct-menu { transform-origin: top right; animation: menu-pop .18s cubic-bezier(.2,.8,.2,1); }
+.admin-search .results { transform-origin: top center; animation: menu-pop .16s ease-out; }
+@media (max-width: 900px) { .mainnav.open, header .mainnav[data-open="true"] { transform-origin: top right; animation: menu-pop .2s ease-out; } }
+@media (prefers-reduced-motion: reduce) { .menu-list, .acct-menu, .admin-search .results, .mainnav { animation: none !important; } }
+
+/* Search expand: search boxes widen while you type in them */
+.search, .listbar-q, .admin-search { transition: flex-basis .3s ease, max-width .3s ease, min-width .3s ease; }
+.search:focus-within { flex-basis: 460px; }
+.listbar-row .listbar-q:focus { flex-basis: 360px; max-width: 420px; }
+.admin-search:focus-within { flex-basis: 460px; }
+.search input:focus, .listbar-q:focus, .admin-search .input:focus { box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+@media (max-width: 640px) { .search:focus-within, .admin-search:focus-within { flex-basis: 100%; } }
+/* Tap: buttons and links press in slightly */
+.btn, .icon-link, .tab, .az button, .slide-nav, .mainnav a, .menu-list > a, .menu-list > button, .acct-menu button { transition: transform .12s ease, background-color .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.btn:active:not(:disabled), .icon-link:active, .tab:active, .az button:active:not(:disabled), .slide-nav:active:not(:disabled), .mainnav a:active { transform: scale(.96); }
+a.card:active, .mc-track > a:active { transform: scale(.985); }
+
+/* Pill + glide: one pill sits behind the active tab / menu item and glides to the item you hover or pick */
+.glide { position: relative; isolation: isolate; }
+.glide::before { content: ""; position: absolute; z-index: -1; left: 0; top: 0; width: var(--pill-w, 0); height: var(--pill-h, 0); transform: translate(var(--pill-x, 0), var(--pill-y, 0)); border-radius: 999px; background: var(--blue-bg); opacity: var(--pill-o, 0); pointer-events: none; }
+.glide.glide-on::before { transition: transform .32s cubic-bezier(.3,.9,.3,1), width .32s cubic-bezier(.3,.9,.3,1), height .32s ease, opacity .2s ease; }
+.mainnav.glide a.on { background: transparent; }
+.mainnav.glide a { border-radius: 999px; }
+.tabs.glide { border-bottom: 0; gap: 2px; padding: 4px; background: var(--soft); border-radius: 999px; width: fit-content; max-width: 100%; }
+.tabs.glide::before { background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+.tabs.glide .tab { border-bottom: 0; margin-bottom: 0; border-radius: 999px; min-height: 36px; padding: 7px 16px; }
+.tabs.glide .tab[aria-selected="true"] { color: var(--ink); }
+@media (max-width: 900px) { .mainnav.glide::before { display: none; } .mainnav.glide a.on { background: var(--blue-bg); } }
+@media (prefers-reduced-motion: reduce) { .glide.glide-on::before { transition: none; } }
+
+/* Skeleton handoff: shimmering placeholders, then the real content fades in */
+.sk { background: linear-gradient(90deg, #EEF1F5 25%, #F6F8FA 37%, #EEF1F5 63%); background-size: 400% 100%; animation: sk-shimmer 1.3s ease infinite; border-radius: 8px; }
+.sk-card { display: flex; flex-direction: column; gap: 10px; min-height: 220px; }
+.sk-img { height: 96px; border-radius: 10px; }
+.sk-line { height: 12px; width: 100%; }
+.sk-line.w80 { width: 80%; } .sk-line.w60 { width: 60%; } .sk-line.w40 { width: 40%; }
+.sk-title { height: 30px; width: 280px; max-width: 70%; margin-bottom: 12px; }
+@keyframes sk-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+.handoff > * { animation: handoff .4s ease both; }
+.handoff > *:nth-child(2) { animation-delay: .03s; } .handoff > *:nth-child(3) { animation-delay: .06s; } .handoff > *:nth-child(4) { animation-delay: .09s; } .handoff > *:nth-child(n+5) { animation-delay: .12s; }
+@keyframes handoff { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } .handoff > * { animation: none; } }

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useStore, roleLabel, isSuper, canEditCompany } from "@/lib/store";
 import { companies } from "@/lib/directory";
-import { Avatar, Locked, Tip } from "@/components/ui";
+import { Avatar, Locked, Tip, SkeletonPage } from "@/components/ui";
 
 export default function Profile() {
   const { slug } = useParams<{ slug: string }>();
   const { db, full, ready, me } = useStore();
   const c = companies(db).find(x => x.slug === slug);
-  if (!ready) return <div className="wrap page-head muted">Loading…</div>;
+  if (!ready) return <SkeletonPage />;
   if (!c) return <div className="wrap page-head"><div className="empty">Member not found. <Link href="/members">Back to members</Link></div></div>;
   const p = c.org.profile;
   const team = db.users.filter(u => u.orgId === c.org.id);

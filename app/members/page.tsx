@@ -3,11 +3,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { companies, catLabel } from "@/lib/directory";
-import { Avatar, Locked } from "@/components/ui";
+import { Avatar, Locked, SkeletonCards } from "@/components/ui";
 import { PageHero, SearchIcon } from "@/components/PageHero";
 
 export default function Members() {
-  const { db, full } = useStore();
+  const { db, full, ready } = useStore();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
   const [type, setType] = useState("");
@@ -48,7 +48,7 @@ export default function Members() {
         <div className="toolbar">
           <label className="search"><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden" }}>Search members</span><SearchIcon /><input className="input" placeholder="Start typing a company name…" value={q} onChange={e => { setQ(e.target.value); setShown(PAGE); }} /></label>
           <select className="select" aria-label="Category" value={cat} onChange={e => { setCat(e.target.value); setShown(PAGE); }}>
-            <option value="All">All categories ({all.length})</option>
+            <option value="All">All categories{ready ? ` (${all.length})` : ""}</option>
             {cats.map(c => <option key={c} value={c}>{c} ({counts.get(c)})</option>)}
           </select>
           <select className="select" aria-label="Membership type" value={type} onChange={e => { setType(e.target.value); setShown(PAGE); }}>
@@ -60,8 +60,8 @@ export default function Members() {
           <button type="button" className={!letter ? "on" : ""} onClick={() => { setLetter(""); setShown(PAGE); }}>All</button>
           {"ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map(L => <button key={L} type="button" disabled={!letters.has(L)} className={letter === L ? "on" : ""} onClick={() => { setLetter(letter === L ? "" : L); setShown(PAGE); }}>{L}</button>)}
         </div>
-        <p className="count" style={{ marginBottom: 12 }}>{list.length} member compan{list.length === 1 ? "y" : "ies"} · A–Z{letter ? ` · starting with ${letter}` : ""}</p>
-        <div className="grid">
+        <p className="count" style={{ marginBottom: 12 }}>{!ready ? "Loading members…" : <>{list.length} member compan{list.length === 1 ? "y" : "ies"} · A–Z{letter ? ` · starting with ${letter}` : ""}</>}</p>
+        {!ready ? <SkeletonCards n={8} /> : <div className="grid handoff">
           {list.slice(0, shown).map(c => (
             <Link key={c.org.id} href={`/members/${c.slug}`} className="card stack" style={{ gap: 10, color: "var(--ink)" }}>
               <div className="mc-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} loading="lazy" /> : <Avatar name={c.name} lg />}</div>
@@ -72,7 +72,7 @@ export default function Members() {
                 {full && c.people > 0 && <span className="badge blue">{c.people} on AI Xchange</span>}
               </div>
             </Link>))}
-        </div>
+        </div>}
         {list.length > shown && <div className="row" style={{ justifyContent: "center", marginTop: 20 }}><button className="btn" onClick={() => setShown(n => n + PAGE)}>Show more ({list.length - shown} more)</button></div>}
       </section>
     </>

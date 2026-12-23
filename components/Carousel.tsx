@@ -22,7 +22,22 @@ export function Carousel({ title, sub, moreHref, moreLabel, children, label }: {
     const id = setInterval(() => { if (!hovering.current && Date.now() - lastManual.current > 20000) move(1); }, 4500);
     return () => clearInterval(id);
   }, [move]);
-  const onScroll = () => { const t = track.current; if (t) setEdge({ start: t.scrollLeft < 4, end: t.scrollLeft + t.clientWidth >= t.scrollWidth - 4 }); };
+  /** Depth: the card nearest the centre is full size; cards to the sides shrink, fade and blur. */
+  const depth = useCallback(() => {
+    const t = track.current; if (!t) return;
+    const mid = t.scrollLeft + t.clientWidth / 2;
+    for (const el of Array.from(t.children) as HTMLElement[]) {
+      const d = Math.min(Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid) / (el.offsetWidth + 16), 2);
+      el.style.setProperty("--d", d.toFixed(3));
+    }
+  }, []);
+  const raf = useRef(0);
+  const onScroll = () => {
+    const t = track.current; if (!t) return;
+    setEdge({ start: t.scrollLeft < 4, end: t.scrollLeft + t.clientWidth >= t.scrollWidth - 4 });
+    cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(depth);
+  };
+  useEffect(() => { depth(); window.addEventListener("resize", depth); return () => window.removeEventListener("resize", depth); }, [depth]);
   return (
     <section className="wrap section">
       <div className="section-head">
@@ -33,7 +48,7 @@ export function Carousel({ title, sub, moreHref, moreLabel, children, label }: {
           <Link href={moreHref} className="more" style={{ marginLeft: 8 }}>{moreLabel} →</Link>
         </div>
       </div>
-      <div className="mc-track" ref={track} onScroll={onScroll} role="list" aria-label={label}
+      <div className="mc-track depth" ref={track} onScroll={onScroll} role="list" aria-label={label}
         onMouseEnter={() => { hovering.current = true; }} onMouseLeave={() => { hovering.current = false; }}
         onTouchStart={() => { lastManual.current = Date.now(); }} onWheel={e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) lastManual.current = Date.now(); }}>
         {children}

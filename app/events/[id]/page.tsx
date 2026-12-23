@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useStore, eventCounts, today } from "@/lib/store";
 import { TIP } from "@/lib/help";
-import { fmtDate, Tip } from "@/components/ui";
+import { fmtDate, Tip, SkeletonPage } from "@/components/ui";
 import { EventActions, icsFor, untilLabel } from "@/components/EventCard";
 
 export default function EventPage() {
@@ -12,7 +12,7 @@ export default function EventPage() {
   const { db, ready } = useStore();
   const [copied, setCopied] = useState(false);
   const e = db.events.find(x => x.id === id);
-  if (!ready) return <div className="wrap page-head muted">Loading…</div>;
+  if (!ready) return <SkeletonPage />;
   if (!e) return <div className="wrap page-head"><div className="empty">Event not found. <Link href="/events">Back to events</Link></div></div>;
   const past = e.date < today();
   const { left, waitlist } = eventCounts(e);

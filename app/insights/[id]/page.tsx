@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
-import { fmtDate, Locked } from "@/components/ui";
+import { fmtDate, Locked, SkeletonPage } from "@/components/ui";
 import { downloadHref, pubDate } from "@/lib/content";
 
 /** In-page slide viewer for presentations shared as Research / White Papers. */
@@ -20,7 +20,7 @@ export default function SlidesPage() {
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
   }, [n]);
   useEffect(() => { strip.current?.querySelector<HTMLElement>(`[data-i="${i}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }, [i]);
-  if (!ready) return <div className="wrap page-head muted">Loading…</div>;
+  if (!ready) return <SkeletonPage />;
   if (!c || !n) return <div className="wrap page-head"><div className="empty">Presentation not found. <Link href="/insights?tab=research">Back to Research / White Papers</Link></div></div>;
   return (<>
     <section className="page-hero"><div className="wrap">
