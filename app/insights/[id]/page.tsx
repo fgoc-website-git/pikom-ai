@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
-import { fmtDate } from "@/components/ui";
+import { fmtDate, Locked } from "@/components/ui";
 import { downloadHref } from "@/lib/content";
 
 /** In-page slide viewer for presentations shared as Research / White Papers. */
@@ -36,7 +36,8 @@ export default function SlidesPage() {
         <button className="slide-nav prev" aria-label="Previous slide" disabled={i === 0} onClick={() => step(-1)}>‹</button>
         <button className="slide-nav next" aria-label="Next slide" disabled={i === n - 1} onClick={() => step(1)}>›</button>
       </div>
-      <div className="row between"><span className="small muted">Slide {i + 1} of {n} · use ← → keys</span>{c.fileUrl && <a className="small" href={downloadHref(c)} download={c.fileUrl.startsWith("/") ? "" : undefined}>Download PDF ↓</a>}</div>
+      <div className="row between"><span className="small muted">Slide {i + 1} of {n}{c.slidesTotal && c.slidesTotal > n ? ` (preview of ${c.slidesTotal})` : ""} · use ← → keys</span>{c.fileUrl && <a className="small" href={downloadHref(c)} download={c.fileUrl.startsWith("/") ? "" : undefined}>Download PDF ↓</a>}</div>
+      {c.slidesTotal && c.slidesTotal > n && <Locked what={`full ${c.slidesTotal}-slide deck and PDF download`} />}
       <div className="slide-strip" ref={strip}>{c.slides!.map((s, k) => <button key={s} data-i={k} className={k === i ? "on" : ""} onClick={() => setI(k)} aria-label={`Go to slide ${k + 1}`}><img src={s} alt="" loading="lazy" /></button>)}</div>
     </section>
   </>);

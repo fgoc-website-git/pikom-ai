@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { load } from "@/lib/server/db";
+import { sessionUserId } from "@/lib/server/auth";
+import { meFrom } from "@/lib/server/view";
+import { fullAccess } from "@/lib/engine";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
@@ -11,6 +14,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const db = await load();
   const c = db.content.find(x => x.id === id && x.published);
   if (!c?.fileUrl) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (c.membersOnly && !fullAccess(meFrom(db, await sessionUserId()))) return NextResponse.json({ error: "Members only. Please sign in." }, { status: 403 });
   const base = new URL(req.url);
   const src = new URL(c.fileUrl, base.origin);
   if (src.origin === base.origin) return NextResponse.redirect(src, 302); // same-site files download via the link itself

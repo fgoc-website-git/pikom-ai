@@ -163,6 +163,7 @@ function ContentForm({ init, toast, onSaved }: { init: Content; toast: Toast; on
       <Area label="More detail (optional)" value={c.body} onChange={e => set({ body: e.target.value })} />
       <div className="row">
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={c.featured} onChange={e => set({ featured: e.target.checked })} />Feature on the home page<Tip text={TIP.featured} /></label>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!c.membersOnly} onChange={e => set({ membersOnly: e.target.checked || undefined })} />Members only (others see a 3-slide preview, no download)</label>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={c.published} onChange={e => set({ published: e.target.checked })} />Published<Tip text={TIP.published} /></label>
       </div>
       <div className="row"><button className="btn primary">{init.id ? "Save changes" : "Create item"}</button>{dirty && <span className="small muted">Unsaved changes</span>}</div>

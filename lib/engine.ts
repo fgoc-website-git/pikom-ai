@@ -99,6 +99,10 @@ export interface Content {
   image?: string; fileUrl?: string; dateLabel?: string; highlights?: string[];
   /** Slide images for an in-page viewer (presentations), and a 16:9 cover instead of a portrait one. */
   slides?: string[]; coverWide?: boolean;
+  /** Only signed-in members can view the slides and download the PDF; others see a short preview. */
+  membersOnly?: boolean;
+  /** Set by viewFor for a locked preview: how many slides the full deck has. */
+  slidesTotal?: number;
 }
 export interface Announcement { id: string; text: string; link: string; active: boolean; }
 export interface LogEntry { at: string; who: string; what: string; }
@@ -206,6 +210,10 @@ export function normalize(d: DB): DB {
     out.migrations = [...out.migrations!, "real-members-2026-12"];
   }
   // 23 Nov 2026: PIKOM AI Chapter members briefing deck (15 Oct 2026), supplied by Ritesh.
+  if (!out.migrations!.includes("dsam-deck-2026-12")) {
+    if (!out.content.some(c => c.id === DSAM_2026_12.id)) out.content = [DSAM_2026_12, ...out.content];
+    out.migrations = [...out.migrations!, "dsam-deck-2026-12"];
+  }
   if (!out.migrations!.includes("deck-2026-11")) {
     if (!out.content.some(c => c.id === BRIEFING_2026_10.id)) out.content = [BRIEFING_2026_10, ...out.content];
     out.migrations = [...out.migrations!, "deck-2026-11"];
@@ -237,6 +245,14 @@ export const VERIFIED_CONTENT_2026_11: Content[] = [
     "https://hai.stanford.edu/ai-index/2026-ai-index-report",
     { dateLabel: "2026", highlights: ["A record 362 reported AI incidents in 2025", "Generative AI reached 53% adoption within three years"] }),
 ];
+export const DSAM_2026_12: Content = {
+  id: "rs-ai-direct-selling-dsam-2026", kind: "research", title: "AI in Direct Selling", source: "PIKOM AI Chapter · Talk to DSAM", date: "2026-12-08", dateLabel: "December 2026",
+  summary: "PIKOM AI Chapter's talk to the Direct Selling Association of Malaysia (DSAM): where DSAM members stand on AI, what works elsewhere, and where to start in 2027. Presented by Johary Mustapha, Vice Chair for AI, PIKOM.",
+  highlights: ["Fewer than 1 in 10 of DSAM's 152 member companies show any public sign of AI", "Case studies: Amway, Mary Kay, Natura, Young Living, Nu Skin and Herbalife", "SEO, AEO and GEO: an AI-ready website checklist", "Your first 90 days, five guardrails and six moves for the next 12 months"],
+  body: "", url: "", file: "", fileUrl: "/research/PIKOM_AI_Chapter_AI_in_Direct_Selling.pdf", image: "/research/ai-direct-selling-2026/s-16.jpg", coverWide: true, membersOnly: true,
+  slides: Array.from({ length: 29 }, (_, i) => `/research/ai-direct-selling-2026/s-${String(i + 1).padStart(2, "0")}.jpg`),
+  policyStatus: "", featured: true, published: true,
+};
 export const BRIEFING_2026_10: Content = {
   id: "rs-malaysia-ai-2026-briefing", kind: "research", title: "Malaysia AI 2026: From Capacity to Capability", source: "PIKOM AI Chapter · Members briefing", date: "2026-10-15", dateLabel: "15 October 2026",
   summary: "What changed in Malaysia's AI landscape in 24 months, where value is getting stuck, and six moves for the next 12 months. Presented at the PIKOM AI Chapter members briefing; data as of 11 October 2026.",
@@ -862,7 +878,7 @@ export function viewFor(db: DB, me: User | null): DB {
       const reg = e.registrations.find(r => r.userId === me?.id && r.status === "confirmed");
       return staff || reg ? e : { ...e, link: "" };
     }),
-    content: db.content.filter(c => c.published || staff),
+    content: db.content.filter(c => c.published || staff).map(c => c.membersOnly && !full ? { ...c, slides: c.slides?.slice(0, 3), slidesTotal: c.slides?.length, fileUrl: "" } : c),
     announcements: db.announcements.filter(a => a.active || staff),
   };
 }
