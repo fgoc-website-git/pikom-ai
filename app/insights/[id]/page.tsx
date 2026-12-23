@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import { fmtDate, Locked } from "@/components/ui";
-import { downloadHref } from "@/lib/content";
+import { downloadHref, pubDate } from "@/lib/content";
 
 /** In-page slide viewer for presentations shared as Research / White Papers. */
 export default function SlidesPage() {
@@ -25,7 +25,7 @@ export default function SlidesPage() {
   return (<>
     <section className="page-hero"><div className="wrap">
       <Link href="/insights?tab=research" className="back-link" style={{ color: "#93C5FD", fontSize: 14, fontWeight: 600 }}>← Research / White Papers</Link>
-      <span className="eyebrow" style={{ color: "#93C5FD", display: "block", marginTop: 12 }}>{c.source} · {c.dateLabel || fmtDate(c.date)}</span>
+      <span className="eyebrow" style={{ color: "#93C5FD", display: "block", marginTop: 12 }}>{c.source} · {pubDate(c)}</span>
       <h1 className="h1">{c.title}</h1>
       <p>{c.summary}</p>
       {c.fileUrl && <div className="row" style={{ marginTop: 14 }}><a className="btn accent" href={downloadHref(c)} download={c.fileUrl.startsWith("/") ? "" : undefined}>Download PDF ↓</a></div>}

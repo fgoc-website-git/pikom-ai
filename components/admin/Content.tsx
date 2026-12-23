@@ -156,7 +156,7 @@ function ContentForm({ init, toast, onSaved }: { init: Content; toast: Toast; on
         <UploadField label="PDF (optional)" kind="pdf" value={c.fileUrl} onChange={url => set({ fileUrl: url })} hint="Download PDF and View open this file" />
         <Field label="…or PDF link" type="url" placeholder="https://…/report.pdf" value={c.fileUrl || ""} onChange={e => set({ fileUrl: e.target.value })} />
         <UploadField label="Cover image (optional)" kind="cover" value={c.image} onChange={url => set({ image: url })} />
-        <Field label="Date shown (optional)" placeholder="e.g. July 2026" value={c.dateLabel || ""} onChange={e => set({ dateLabel: e.target.value })} />
+        <Field label="Date shown (optional)" placeholder="e.g. July 2026 (month and year only)" value={c.dateLabel || ""} onChange={e => set({ dateLabel: e.target.value })} />
       </div>
       <Area label="Summary (shown on cards)" required maxLength={400} value={c.summary} onChange={e => set({ summary: e.target.value })} hint={`${c.summary.length}/400`} />
       <Area label="Key findings (optional, one per line)" rows={4} value={(c.highlights || []).join("\n")} onChange={e => set({ highlights: e.target.value.split("\n") })} />

@@ -249,7 +249,7 @@ export const DSAM_2026_12: Content = {
   id: "rs-ai-direct-selling-dsam-2026", kind: "research", title: "AI in Direct Selling", source: "PIKOM AI Chapter · Talk to DSAM", date: "2026-12-08", dateLabel: "December 2026",
   summary: "PIKOM AI Chapter's talk to the Direct Selling Association of Malaysia (DSAM): where DSAM members stand on AI, what works elsewhere, and where to start in 2027. Presented by Johary Mustapha, Vice Chair for AI, PIKOM.",
   highlights: ["Fewer than 1 in 10 of DSAM's 152 member companies show any public sign of AI", "Case studies: Amway, Mary Kay, Natura, Young Living, Nu Skin and Herbalife", "SEO, AEO and GEO: an AI-ready website checklist", "Your first 90 days, five guardrails and six moves for the next 12 months"],
-  body: "", url: "", file: "", fileUrl: "/research/PIKOM_AI_Chapter_AI_in_Direct_Selling.pdf", image: "/research/ai-direct-selling-2026/s-16.jpg", coverWide: true, membersOnly: true,
+  body: "", url: "", file: "", fileUrl: "/research/PIKOM_AI_Chapter_AI_in_Direct_Selling.pdf", image: "/research/ai-direct-selling-2026/s-01.jpg", coverWide: true, membersOnly: true,
   slides: Array.from({ length: 29 }, (_, i) => `/research/ai-direct-selling-2026/s-${String(i + 1).padStart(2, "0")}.jpg`),
   policyStatus: "", featured: true, published: true,
 };

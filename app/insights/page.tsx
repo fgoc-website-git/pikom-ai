@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStore, type ContentKind } from "@/lib/store";
-import { viewHref, downloadHref } from "@/lib/content";
+import { viewHref, downloadHref, pubDate } from "@/lib/content";
 import { PageHero } from "@/components/PageHero";
 import { fmtDate } from "@/components/ui";
 
@@ -21,7 +21,7 @@ export default function Insights() {
         <div className={tab === "research" ? "grid3" : "grid2"}>{list.map(c => (
           <article key={c.id} className={`card stack${c.featured ? " hl" : ""}${c.image ? " pub-card" : ""}`} style={{ gap: 8 }}>
             {c.image && (c.fileUrl || c.slides?.length ? <a href={viewHref(c)} target={c.slides?.length ? undefined : "_blank"} rel="noreferrer" className={`pub-cover${c.coverWide ? " wide" : ""}`} aria-label={`View ${c.title}`}><img src={c.image} alt="" /></a> : <div className={`pub-cover${c.coverWide ? " wide" : ""}`}><img src={c.image} alt="" /></div>)}
-            <div className="row" style={{ gap: 6 }}>{c.membersOnly && <span className="badge blue">Members only</span>}{c.featured && <span className="badge dark">Featured</span>}{c.policyStatus && <span className="badge orange">{c.policyStatus}</span>}<span className="small muted">{c.source} · {c.dateLabel || fmtDate(c.date)}</span></div>
+            <div className="row" style={{ gap: 6 }}>{c.membersOnly && <span className="badge blue">Members only</span>}{c.featured && <span className="badge dark">Featured</span>}{c.policyStatus && <span className="badge orange">{c.policyStatus}</span>}<span className="small muted">{c.source} · {pubDate(c)}</span></div>
             <h2 className="h3">{c.fileUrl || c.slides?.length ? <a href={viewHref(c)} target={c.slides?.length ? undefined : "_blank"} rel="noreferrer" className="card-title-link">{c.title}</a> : c.url ? <a href={c.url} target="_blank" rel="noreferrer" className="card-title-link">{c.title}</a> : c.title}</h2>
             <p className="muted" style={{ fontSize: 15 }}>{c.summary}</p>
             {!!c.highlights?.length && <ul className="ticks small-ticks">{c.highlights.map(h => <li key={h}>{h}</li>)}</ul>}
