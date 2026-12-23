@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 /** Pill + glide: in tab bars and the main menu, one pill sits behind the active item and glides
  *  to whichever item you hover or pick. Runs on every `.tabs` and `.mainnav` on the page. */
@@ -38,4 +38,54 @@ export function PillGlide() {
     return () => { cancelAnimationFrame(raf); mo.disconnect(); window.removeEventListener("resize", setup); };
   }, [path]);
   return null;
+}
+
+/** Scroll reveal stagger: sections and cards below the fold rise in as you scroll, one after another. */
+export function ScrollReveal() {
+  const path = usePathname();
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) { (e.target as HTMLElement).classList.add("sr-in"); io.unobserve(e.target); } });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    const seen = new WeakSet<Element>();
+    const scan = () => {
+      const groups = document.querySelectorAll<HTMLElement>("main .grid, main .grid2, main .grid3");
+      const fold = window.innerHeight;
+      const mark = (el: HTMLElement, i: number) => {
+        if (seen.has(el)) return; seen.add(el);
+        if (el.closest(".handoff, .modal, .menu-list") || el.getBoundingClientRect().top < fold) return;
+        el.style.setProperty("--sr-i", String(i % 6)); el.classList.add("sr"); io.observe(el);
+      };
+      groups.forEach(g => Array.from(g.children).forEach((c, i) => mark(c as HTMLElement, i)));
+      document.querySelectorAll<HTMLElement>("main section.section").forEach(s => mark(s, 0));
+    };
+    scan();
+    const mo = new MutationObserver(() => requestAnimationFrame(scan));
+    const main = document.querySelector("main"); if (main) mo.observe(main, { childList: true, subtree: true });
+    return () => { io.disconnect(); mo.disconnect(); };
+  }, [path]);
+  return null;
+}
+
+/** Filter reflow (FLIP): when a filtered list changes, cards that stay slide to their new spot and new ones fade in.
+ *  Pass a key that changes when the filter changes. */
+export function useFlip<T extends HTMLElement>(dep: unknown) {
+  const ref = useRef<T>(null);
+  const prev = useRef(new Map<string, DOMRect>());
+  useLayoutEffect(() => {
+    const box = ref.current; if (!box) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const next = new Map<string, DOMRect>();
+    Array.from(box.children).forEach(c => {
+      const el = c as HTMLElement; const k = el.dataset.flip; if (!k) return;
+      const r = el.getBoundingClientRect(); next.set(k, r);
+      if (reduce || !el.animate || prev.current.size === 0) return;
+      const old = prev.current.get(k);
+      if (old) { const dx = old.left - r.left, dy = old.top - r.top; if (dx || dy) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.9,.3,1)" }); }
+      else el.animate([{ opacity: 0, transform: "scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "ease-out" });
+    });
+    prev.current = next;
+  }, [dep]);
+  return ref;
 }

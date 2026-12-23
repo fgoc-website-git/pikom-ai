@@ -59,8 +59,12 @@ export function MultiOther({ legend, options, value, onChange, max }: { legend: 
   );
 }
 
+/** Text field with a floating label: the label sits inside the box and floats up when you type or click in.
+ *  Dates, files and other fixed-format inputs keep the label above. */
+const FIXED_TYPES = ["date", "time", "datetime-local", "month", "file", "color", "range", "checkbox", "radio"];
 export function Field({ label, hint, tip, ...p }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; tip?: string }) {
-  return <label className="field"><span className="lbl">{label}{tip && <Tip text={tip} />}</span><input className="input" {...p} />{hint && <span className="hint">{hint}</span>}</label>;
+  if (FIXED_TYPES.includes(String(p.type || "text")) || p.readOnly) return <label className="field"><span className="lbl">{label}{tip && <Tip text={tip} />}</span><input className="input" {...p} />{hint && <span className="hint">{hint}</span>}</label>;
+  return <label className="field"><span className="fl"><input className="input" {...p} placeholder={p.placeholder || " "} /><span className="lbl fl-lbl">{label}{p.required ? " *" : ""}{tip && <Tip text={tip} />}</span></span>{hint && <span className="hint">{hint}</span>}</label>;
 }
 export function Area({ label, hint, tip, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: string; tip?: string }) {
   return <label className="field"><span className="lbl">{label}{tip && <Tip text={tip} />}</span><textarea className="textarea" {...p} />{hint && <span className="hint">{hint}</span>}</label>;
@@ -170,9 +174,24 @@ export function Menu({ label = "More", children }: { label?: string; children: R
 }
 /** Card that opens and closes. Use for long forms and settings groups. */
 export function Collapse({ title, sub, open, children, className = "" }: { title: React.ReactNode; sub?: React.ReactNode; open?: boolean; children: React.ReactNode; className?: string }) {
+  const ref = React.useRef<HTMLDetailsElement>(null);
+  /** Accordion glide: the body slides open and closed instead of jumping. */
+  const toggle = (e: React.MouseEvent) => {
+    const d = ref.current; const body = d?.querySelector<HTMLElement>(".collapse-body");
+    if (!d || !body || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !body.animate) return;
+    e.preventDefault();
+    if (d.dataset.anim) return;
+    const opening = !d.open; d.dataset.anim = "1"; if (!opening) d.dataset.closing = "1";
+    if (opening) d.open = true;
+    const h = body.scrollHeight;
+    const a = body.animate(opening ? [{ height: "0px", opacity: 0 }, { height: `${h}px`, opacity: 1 }] : [{ height: `${h}px`, opacity: 1 }, { height: "0px", opacity: 0 }],
+      { duration: opening ? 300 : 220, easing: opening ? "cubic-bezier(.2,.9,.3,1)" : "ease-in" });
+    body.style.overflow = "hidden";
+    a.onfinish = () => { if (!opening) d.open = false; body.style.overflow = ""; delete d.dataset.anim; delete d.dataset.closing; };
+  };
   return (
-    <details className={`card collapse ${className}`} open={open}>
-      <summary><span className="stack" style={{ gap: 2 }}><span className="collapse-title">{title}</span>{sub && <span className="small muted">{sub}</span>}</span><span className="collapse-caret" aria-hidden="true">▾</span></summary>
+    <details className={`card collapse ${className}`} open={open} ref={ref}>
+      <summary onClick={toggle}><span className="stack" style={{ gap: 2 }}><span className="collapse-title">{title}</span>{sub && <span className="small muted">{sub}</span>}</span><span className="collapse-caret" aria-hidden="true">▾</span></summary>
       <div className="collapse-body">{children}</div>
     </details>
   );
@@ -289,4 +308,42 @@ export function SkeletonCards({ n = 6, cls = "grid" }: { n?: number; cls?: strin
 }
 export function SkeletonPage() {
   return <div className="wrap page-head" role="status" aria-label="Loading"><div className="sk sk-title" /><div className="sk sk-line w60" style={{ marginBottom: 24 }} /><SkeletonCards n={6} /></div>;
+}
+
+/* ---------------- Settings rows ---------------- */
+/** A settings card: a title and a list of rows. */
+export function SettingsGroup({ title, sub, children, danger }: { title: string; sub?: string; children: React.ReactNode; danger?: boolean }) {
+  return <section className={`card set-group${danger ? " danger" : ""}`}><header><h3 className="h3">{title}</h3>{sub && <p className="small muted">{sub}</p>}</header><div className="set-rows">{children}</div></section>;
+}
+/** One setting: label and current value on one line, "Edit" opens the editor in place (Save / Cancel). */
+export function SettingRow({ label, desc, value, editor, onSave, onCancel, badge, action }: {
+  label: string; desc?: React.ReactNode; value?: React.ReactNode; editor?: React.ReactNode; badge?: React.ReactNode; action?: React.ReactNode;
+  onSave?: () => boolean | void; onCancel?: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(0);
+  const body = React.useRef<HTMLFormElement>(null);
+  useEffect(() => { const el = body.current; if (editing && el?.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ height: "0px", opacity: 0 }, { height: `${el.scrollHeight}px`, opacity: 1 }], { duration: 280, easing: "cubic-bezier(.2,.9,.3,1)" }); if (editing) el?.querySelector<HTMLElement>("input, select, textarea")?.focus(); }, [editing]);
+  const save = (e?: React.FormEvent) => { e?.preventDefault(); if (onSave && onSave() === false) return; setEditing(false); setSaved(n => n + 1); };
+  return (
+    <div className={`set-row${editing ? " editing" : ""}`}>
+      <div className="set-main">
+        <div className="set-text"><span className="set-label">{label}{badge}{saved > 0 && <span key={saved} className="badge green pop-badge">Saved</span>}</span>{desc && <span className="small muted">{desc}</span>}</div>
+        <div className="set-value">{!editing && value}</div>
+        <div className="set-act">{action || (editor && !editing && <button type="button" className="btn sm" onClick={() => setEditing(true)}>Edit</button>)}</div>
+      </div>
+      {editing && <form className="set-edit" ref={body} onSubmit={save} onKeyDown={e => { if (e.key === "Escape") { setEditing(false); onCancel?.(); } }}>
+        {editor}
+        <div className="row" style={{ gap: 8 }}><button className="btn primary sm">Save</button><button type="button" className="btn sm" onClick={() => { setEditing(false); onCancel?.(); }}>Cancel</button></div>
+      </form>}
+    </div>
+  );
+}
+/** − n + number control. */
+export function Stepper({ value, onChange, min = 1, max = 99, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; label: string }) {
+  return <div className="stepper" role="group" aria-label={label}><button type="button" aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button><output aria-live="polite">{value}</output><button type="button" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button></div>;
+}
+/** On/off switch that saves straight away. */
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} className={`tgl${checked ? " on" : ""}`} onClick={() => onChange(!checked)}><span /></button>;
 }

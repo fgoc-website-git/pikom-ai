@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStore, roleLabel, settingsOf, adminsOf, today, isSuper, type ImportRow, type User } from "@/lib/store";
 import { MEMBER_TYPES, COMPANY_CATEGORIES, type MemberType } from "@/lib/options";
 import { TIP } from "@/lib/help";
-import { Field, ErrorBox, SeatDots, SelectOther, fmtDate, Reveal, Tip, ListBar, Pager, usePaged, useQueryParam, ask, Avatar, Menu, Collapse } from "@/components/ui";
+import { Field, ErrorBox, SeatDots, SelectOther, fmtDate, Reveal, Tip, ListBar, Pager, usePaged, useQueryParam, ask, Avatar, Menu, Collapse, SettingsGroup, SettingRow, Stepper } from "@/components/ui";
 
 const SR = { position: "absolute" as const, width: 1, height: 1, overflow: "hidden" };
 type Toast = (s: string) => void;
@@ -360,34 +360,45 @@ export function AdminRoles({ toast }: { toast: Toast }) {
 /* ---------------- Site settings ---------------- */
 export function SiteSettings({ toast }: { toast: Toast }) {
   const { db, updateSettings } = useStore();
-  const [f, setF] = useState(settingsOf(db));
+  const cur = settingsOf(db);
+  const [f, setF] = useState(cur);
   const [err, setErr] = useState<Err>(null);
   useEffect(() => setF(settingsOf(db)), [db.settings]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = (e: React.FormEvent) => { e.preventDefault(); const r = updateSettings(f); if (!r.ok) setErr(r); else { setErr(null); toast(r.msg || "Saved"); } };
+  /** Each row saves on its own. */
+  const save = (patch: Partial<typeof cur>) => { const r = updateSettings({ ...cur, ...patch }); if (!r.ok) { setErr(r); return false; } setErr(null); toast(r.msg || "Saved"); return true; };
+  const reset = () => setF(settingsOf(db));
+  const listed = db.orgs.filter(o => !o.unlisted).length;
   return (
-    <form className="stack" style={{ gap: 16 }} onSubmit={save}>
+    <div className="stack" style={{ gap: 18, maxWidth: 860 }}>
       {err && <ErrorBox code={err.code} msg={err.msg} />}
-      <Collapse title="Home page figures" sub="Numbers shown in the home page banner." open>
-        <div className="form-grid">
-          <Field label="PIKOM member companies" tip={TIP.statMembers} value={f.memberCompaniesStat} onChange={e => setF({ ...f, memberCompaniesStat: e.target.value })} />
-          <p className="small muted" style={{ alignSelf: "end" }}>Companies on AI Xchange is counted automatically: {db.orgs.length} today.</p>
-        </div>
-      </Collapse>
-      <Collapse title="Secretariat contact" sub="Shown on the Membership page and in help messages.">
-        <div className="form-grid">
-          <Field label="Email" type="email" value={f.secretariatEmail} onChange={e => setF({ ...f, secretariatEmail: e.target.value })} placeholder="secretariat@pikom.org.my" />
-          <Field label="Phone" type="tel" value={f.secretariatPhone} onChange={e => setF({ ...f, secretariatPhone: e.target.value })} placeholder="+60 3-…" />
-        </div>
-      </Collapse>
-      <Collapse title="Company limits" sub="Seats and admins per company.">
-        <div className="form-grid">
-          <Field label="Default seats per company" tip={TIP.defaultSeats} type="number" min={1} max={50} value={f.defaultSeatLimit} onChange={e => setF({ ...f, defaultSeatLimit: Number(e.target.value) })} />
-          <Field label="Max company admins" tip={TIP.maxAdmins} type="number" min={1} max={5} value={f.maxAdmins} onChange={e => setF({ ...f, maxAdmins: Number(e.target.value) })} />
-        </div>
-      </Collapse>
-      <p className="small muted">The announcement banner is managed under <Link href="/admin/announcements">Content → Announcements</Link>.</p>
-      <div className="save-bar"><button className="btn primary">Save settings</button></div>
-    </form>
+      <SettingsGroup title="Home page" sub="What visitors see first.">
+        <SettingRow label="PIKOM member companies" desc="Shown in the home page banner as “… PIKOM member companies worldwide”."
+          value={<b>{cur.memberCompaniesStat || "—"}</b>} onCancel={reset} onSave={() => save({ memberCompaniesStat: f.memberCompaniesStat })}
+          editor={<Field label="Figure shown" tip={TIP.statMembers} value={f.memberCompaniesStat} onChange={e => setF({ ...f, memberCompaniesStat: e.target.value })} />} />
+        <SettingRow label="Companies on AI Xchange" desc="Counted automatically from the member directory." value={<b>{listed}</b>} action={<span className="badge">Automatic</span>} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Secretariat contact" sub="Shown on the Membership page and in help messages.">
+        <SettingRow label="Email" value={cur.secretariatEmail || <span className="muted">Not set</span>} badge={!cur.secretariatEmail ? <span className="badge orange pop-badge">Needed</span> : undefined} onCancel={reset}
+          onSave={() => save({ secretariatEmail: f.secretariatEmail.trim() })}
+          editor={<Field label="Secretariat email" type="email" value={f.secretariatEmail} onChange={e => setF({ ...f, secretariatEmail: e.target.value })} placeholder="secretariat@pikom.org.my" />} />
+        <SettingRow label="Phone" value={cur.secretariatPhone || <span className="muted">Not set</span>} onCancel={reset}
+          onSave={() => save({ secretariatPhone: f.secretariatPhone.trim() })}
+          editor={<Field label="Secretariat phone" type="tel" value={f.secretariatPhone} onChange={e => setF({ ...f, secretariatPhone: e.target.value })} placeholder="+60 3-7622 0079" />} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Company limits" sub="Applies to member companies. Changes save straight away.">
+        <SettingRow label="Default seats per company" desc={<>For newly whitelisted companies. Change one company's seats on its page. <Tip text={TIP.defaultSeats} /></>}
+          action={<Stepper label="seats" value={cur.defaultSeatLimit} min={1} max={50} onChange={n => save({ defaultSeatLimit: n })} />} />
+        <SettingRow label="Company admins per company" desc={<>People who can manage seats and the company profile. <Tip text={TIP.maxAdmins} /></>}
+          action={<Stepper label="admins" value={cur.maxAdmins} min={1} max={5} onChange={n => save({ maxAdmins: n })} />} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Elsewhere" sub="Related settings on other pages.">
+        <SettingRow label="Announcement banner" desc="The strip at the top of every page." action={<Link className="btn sm" href="/admin/announcements">Open</Link>} />
+        <SettingRow label="Site admins" desc="Who can manage AI Xchange." action={<Link className="btn sm" href="/admin/site-admins">Open</Link>} />
+      </SettingsGroup>
+    </div>
   );
 }
 

@@ -7,7 +7,7 @@ import { useStore, roleLabel, canManageContent, isSuper, settingsOf } from "@/li
 import { shortName } from "@/lib/directory";
 import { Avatar } from "./ui";
 import { Icon } from "./Icons";
-import { PillGlide } from "./Motion";
+import { PillGlide, ScrollReveal } from "./Motion";
 import { PIKOM_JOIN_URL } from "@/lib/options";
 
 const NAV = [["/members", "Members"], ["/opportunities", "Opportunities"], ["/events", "Events"], ["/insights", "Insights"], ["/about", "About"]] as const;
@@ -88,7 +88,7 @@ export function Header() {
       </div></header>
       {offline && <Banner id="offline" tone="red" icon="info">We can't reach the server right now ({offline}). Changes won't be saved until it's back.</Banner>}
       {ann && <Banner id={ann.id} tone="orange" icon="megaphone">{ann.text} {ann.link && <Link href={ann.link}>Find out more</Link>}</Banner>}
-      <PillGlide />
+      <PillGlide /><ScrollReveal />
       <PromoBar />
       {me?.role === "guest" && <Banner id="guest" tone="blue" icon="info">You're on a free guest account. <a href={PIKOM_JOIN_URL} target="_blank" rel="noreferrer">Become a PIKOM member</a> to see full details, apply and connect.</Banner>}
     </>

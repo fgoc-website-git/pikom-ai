@@ -1,4 +1,5 @@
 "use client";
+import { useFlip } from "@/components/Motion";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
@@ -40,6 +41,7 @@ export default function Members() {
     .filter(x => x.r < 9)
     .sort((a, b) => a.r - b.r || a.c.name.localeCompare(b.c.name, "en", { sensitivity: "base" }))
     .map(x => x.c);
+  const flip = useFlip<HTMLDivElement>(`${ready}|${q}|${cat}|${type}|${letter}|${shown}`);
   return (
     <>
       <PageHero title="Members" lead="Every PIKOM member company on AI Xchange. Companies appear here as soon as the secretariat whitelists them." />
@@ -61,9 +63,9 @@ export default function Members() {
           {"ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map(L => <button key={L} type="button" disabled={!letters.has(L)} className={letter === L ? "on" : ""} onClick={() => { setLetter(letter === L ? "" : L); setShown(PAGE); }}>{L}</button>)}
         </div>
         <p className="count" style={{ marginBottom: 12 }}>{!ready ? "Loading members…" : <>{list.length} member compan{list.length === 1 ? "y" : "ies"} · A–Z{letter ? ` · starting with ${letter}` : ""}</>}</p>
-        {!ready ? <SkeletonCards n={8} /> : <div className="grid handoff">
+        {!ready ? <SkeletonCards n={8} /> : <div className="grid handoff" ref={flip}>
           {list.slice(0, shown).map(c => (
-            <Link key={c.org.id} href={`/members/${c.slug}`} className="card stack" style={{ gap: 10, color: "var(--ink)" }}>
+            <Link key={c.org.id} data-flip={c.org.id} href={`/members/${c.slug}`} className="card stack" style={{ gap: 10, color: "var(--ink)" }}>
               <div className="mc-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} loading="lazy" /> : <Avatar name={c.name} lg />}</div>
               <div className="stack" style={{ gap: 2 }}><span style={{ fontWeight: 600, lineHeight: 1.3 }}>{c.name}</span><span className="verified">✓ Verified member</span></div>
               {full && <p className="small muted" style={{ fontSize: 14 }}>{c.tagline}</p>}

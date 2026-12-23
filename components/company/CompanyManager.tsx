@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useStore, roleLabel, isSuper, canManageCompany, canEditCompany, settingsOf, COMPANY_ROLES, eventCounts, type Org, type CompanyProfile, type Role } from "@/lib/store";
-import { CAPABILITIES, COMPANY_CATEGORIES, INDUSTRIES_SERVED, STATES, EMPLOYEES } from "@/lib/options";
+import { CAPABILITIES, COMPANY_CATEGORIES, INDUSTRIES_SERVED, STATES, EMPLOYEES, MEMBER_TYPES } from "@/lib/options";
 import { slugify } from "@/lib/directory";
-import { Field, Area, SelectOther, MultiOther, ErrorBox, SeatDots, Avatar, fmtDate, Tip, ask, Collapse, UploadField } from "@/components/ui";
+import { Field, Area, SelectOther, MultiOther, ErrorBox, SeatDots, Avatar, fmtDate, Tip, ask, UploadField, SettingsGroup, SettingRow, Stepper, Switch } from "@/components/ui";
 import { TIP } from "@/lib/help";
 
 type Toast = (s: string) => void;
@@ -164,51 +164,48 @@ export function CompanySettings({ org, toast, onRemoved }: { org: Org; toast: To
   const [dom, setDom] = useState(org.domain);
   const [adminEmail, setAdminEmail] = useState(org.mainEmail);
   const [adminName, setAdminName] = useState(org.mainName || "");
-  const [meta, setMeta] = useState({ name: org.name });
-  const [seats, setSeats] = useState(String(org.seatLimit));
+  const [name, setName] = useState(org.name);
+  const [type, setType] = useState(org.type);
   const [err, setErr] = useState<Err>(null);
   const n = orgUsers(org.id).length;
-  const save = (r: { ok: boolean; code?: string; msg?: string }, okMsg: string) => { if (!r.ok) setErr(r as Err); else { setErr(null); toast(r.msg || okMsg); } };
+  const cio = org.type === "CIO Member";
+  const save = (r: { ok: boolean; code?: string; msg?: string }, okMsg: string) => { if (!r.ok) { setErr(r as Err); return false; } setErr(null); toast(r.msg || okMsg); return true; };
+  const reset = () => { setDom(org.domain); setAdminEmail(org.mainEmail); setAdminName(org.mainName || ""); setName(org.name); setType(org.type); };
+  const domainText = org.domain ? <b>@{org.domain}</b> : org.sharedDomain && cio ? <span>Exact email only</span> : org.sharedDomain ? <span>Shares <b>@{org.sharedDomain}</b></span> : <span className="muted">Not set</span>;
   return (
-    <div className="stack" style={{ gap: 16 }}>
+    <div className="stack" style={{ gap: 18, maxWidth: 860 }}>
       {err && <ErrorBox code={err.code} msg={err.msg} />}
-      <Collapse title="Email domain" sub={org.domain ? `@${org.domain}` : org.sharedDomain && org.type === "CIO Member" ? `CIO seat locked to ${org.mainEmail} — set it under Main account holder` : org.sharedDomain ? `Shares @${org.sharedDomain} — main account holder matched by email` : "Not set yet"} open={!org.domain && !org.sharedDomain}>
-        <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, { domain: dom }), "Domain saved"); }}>
-          <Field label="Company email domain" tip={TIP.domain} value={dom} onChange={e => setDom(e.target.value)} placeholder="company.com.my" hint={org.domain ? "Changing this does not move existing accounts." : "Needed before anyone from this company can register."} />
-          <div><button className="btn primary">Save domain</button></div>
-        </form>
-      </Collapse>
-      <Collapse title="Main account holder" sub={org.mainEmail ? `${org.mainName ? org.mainName + " · " : ""}${org.mainEmail}` : "Not set yet"} open={!org.mainEmail}>
-        <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(setMainHolder(org.id, adminEmail, adminName), "Saved"); }}>
-          <Field label="Full name" value={adminName} onChange={e => setAdminName(e.target.value)} placeholder="e.g. Johary Mustapha" />
-          <Field label="Work email" tip={TIP.firstAdmin} type="email" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder={`name@${org.domain || "company.com.my"}`} hint="The person PIKOM names. If they haven't registered, they become admin when they do." />
-          <div><button className="btn primary">Save main account holder</button></div>
-        </form>
-      </Collapse>
-      <Collapse title="Seats and directory" sub={`${n} / ${org.seatLimit} seats · ${org.unlisted ? "Hidden from member directory" : "Listed in member directory"}`}>
-        <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, { seatLimit: Number(seats) }), "Seats saved"); }}>
-          <Field label="Seats (people who can sign in)" type="number" min={Math.max(1, n)} max={50} value={seats} onChange={e => setSeats(e.target.value)} hint={`${n} in use. Default for new companies is set in Site settings.`} />
-          <div><button className="btn primary">Save seats</button></div>
-        </form>
-        <label className="row" style={{ gap: 8, flexWrap: "nowrap" }}><input type="checkbox" checked={!org.unlisted} onChange={e => save(updateOrg(org.id, { unlisted: !e.target.checked }), e.target.checked ? "Shown in member directory" : "Hidden from member directory")} /><span>Show in the member directory and home-page count <span className="small muted">(untick for PIKOM's own secretariat)</span></span></label>
-      </Collapse>
-      <Collapse title="Company name" sub={org.name}>
-      <form className="stack" style={{ gap: 12 }} onSubmit={e => { e.preventDefault(); save(updateOrg(org.id, meta), "Company name saved"); }}>
-        <div className="form-grid">
-          <Field label="Registered company name" value={meta.name} onChange={e => setMeta({ ...meta, name: e.target.value })} />
-        </div>
-        <div><button className="btn primary">Save name</button></div>
-      </form>
-      </Collapse>
-      <Collapse title={<>Access and removal <Tip text={TIP.pause} /></>} sub={org.status === "active" ? "Active" : "Paused"}>
-        <p className="small muted">Pause access while a renewal is pending: nobody from this company can sign in until you restore it. Removing the company deletes its {n} account{n === 1 ? "" : "s"} and its job posts.</p>
-        <div className="row">
-          {org.status === "active"
-            ? <button className="btn" onClick={() => save(updateOrg(org.id, { status: "suspended" }), "Access paused")}>Pause access</button>
-            : <button className="btn primary" onClick={() => save(updateOrg(org.id, { status: "active" }), "Access restored")}>Restore access</button>}
-          <button className="btn danger" onClick={async () => { if (await ask(`Remove ${org.name} from AI Xchange?`, { detail: `It leaves the directory and its ${n} account${n === 1 ? "" : "s"} and job posts are removed.` })) { removeOrg(org.id); onRemoved(); } }}>Remove company</button>
-        </div>
-      </Collapse>
+      <SettingsGroup title="Who can join" sub="How people from this company get access.">
+        {!(cio && org.sharedDomain) && <SettingRow label="Email domain" desc={org.domain ? "Anyone with this email can join until the seats are used." : "Needed before anyone can register."} value={domainText}
+          badge={!org.domain && !org.sharedDomain ? <span className="badge red pop-badge">Needed</span> : undefined} onCancel={reset}
+          onSave={() => save(updateOrg(org.id, { domain: dom }), "Domain saved")}
+          editor={<Field label="Company email domain" tip={TIP.domain} value={dom} onChange={e => setDom(e.target.value)} placeholder="company.com.my" hint={org.domain ? "Changing this does not move existing accounts." : undefined} />} />}
+        <SettingRow label={cio ? "CIO (only this email can join)" : "Main account holder"} desc={cio ? "The CIO's seat is locked to this exact email." : "Becomes company admin when they sign up."}
+          value={org.mainEmail ? <span className="set-person"><b>{org.mainName || org.mainEmail}</b>{org.mainName && <span className="small muted">{org.mainEmail}</span>}</span> : <span className="muted">Not set</span>}
+          badge={!org.mainEmail ? <span className="badge orange pop-badge">Needed</span> : undefined} onCancel={reset}
+          onSave={() => save(setMainHolder(org.id, adminEmail, adminName), "Saved")}
+          editor={<div className="form-grid"><Field label="Full name" value={adminName} onChange={e => setAdminName(e.target.value)} placeholder="e.g. Johary Mustapha" />
+            <Field label="Email" tip={TIP.firstAdmin} type="email" value={adminEmail} onChange={e => setAdminEmail(e.target.value)} placeholder={cio ? "name@company.com" : `name@${org.domain || org.sharedDomain || "company.com.my"}`} /></div>} />
+        <SettingRow label="Seats" desc={`${n} in use. People who can sign in for this company.`}
+          action={<Stepper label="seats" value={org.seatLimit} min={Math.max(1, n)} max={50} onChange={v => save(updateOrg(org.id, { seatLimit: v }), "Seats saved")} />} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Membership" sub="How the company appears on AI Xchange.">
+        <SettingRow label="Company name" value={<b>{org.name}</b>} onCancel={reset} onSave={() => save(updateOrg(org.id, { name: name.trim() }), "Company name saved")}
+          editor={<Field label="Registered company name" value={name} onChange={e => setName(e.target.value)} />} />
+        <SettingRow label="Membership type" value={<span className="badge">{org.type}</span>} onCancel={reset} onSave={() => save(updateOrg(org.id, { type }), "Membership type saved")}
+          editor={<label className="field"><span className="lbl">Membership type</span><select className="select" value={type} onChange={e => setType(e.target.value as Org["type"])}>{MEMBER_TYPES.map(t => <option key={t}>{t}</option>)}</select></label>} />
+        <SettingRow label="Show in member directory" desc="Listed on the Members page and counted on the home page. Turn off for PIKOM's own secretariat and CIO Members."
+          action={<Switch label="Show in member directory" checked={!org.unlisted} onChange={v => save(updateOrg(org.id, { unlisted: !v }), v ? "Shown in member directory" : "Hidden from member directory")} />} />
+        <SettingRow label="Access" desc={org.status === "active" ? "Members of this company can sign in." : "Paused: nobody from this company can sign in (e.g. renewal pending)."}
+          badge={org.status !== "active" ? <span className="badge red pop-badge">Paused</span> : undefined}
+          action={<Switch label="Company access" checked={org.status === "active"} onChange={async v => { if (!v && !(await ask(`Pause access for ${org.name}?`, { danger: false, ok: "Pause access", detail: "Nobody from this company can sign in until you turn it back on." }))) return; save(updateOrg(org.id, { status: v ? "active" : "suspended" }), v ? "Access restored" : "Access paused"); }} />} />
+      </SettingsGroup>
+
+      <SettingsGroup title="Danger zone" danger>
+        <SettingRow label="Remove company" desc={`Removes it from the directory, deletes its ${n} account${n === 1 ? "" : "s"} and its job posts. Can be restored for 30 days.`}
+          action={<button type="button" className="btn sm danger" onClick={async () => { if (await ask(`Remove ${org.name} from AI Xchange?`, { detail: `It leaves the directory and its ${n} account${n === 1 ? "" : "s"} and job posts are removed.` })) { removeOrg(org.id); onRemoved(); } }}>Remove</button>} />
+      </SettingsGroup>
     </div>
   );
 }
